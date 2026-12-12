@@ -1,0 +1,26 @@
+# Independent floating-point checks (code/independent_check.py), 2026-12-12, arm64 macOS, Python 3.12, NumPy/SciPy, 1 thread. Not certified.
+## small horizons
+adaptive n=10 h=0.1 M=64 A(0)=0.06501279257543 eps=0.6341249187 t=0.0s
+adaptive n=10 h=0.1 M=256 A(0)=0.06501527668130 eps=0.6341710754 t=0.1s
+adaptive n=10 h=0.1 M=1024 A(0)=0.06501545868225 eps=0.6341741944 t=0.7s
+adaptive n=10 h=0.1 M=4096 A(0)=0.06501547011885 eps=0.6341743239 t=11.0s
+adaptive n=100 h=0.1 M=256 A(0)=0.19826278498789 eps=2.2508672838 t=1.4s
+adaptive n=100 h=0.1 M=1024 A(0)=0.19826328745050 eps=2.2508735521 t=20.2s
+fixed n=10 h=0.1 B(0)=0.06431544384307 eps=0.62863683877
+fixed n=100 h=0.1 B(0)=0.19787691736053 eps=2.24602621246
+[conv grid L=50000]
+conv n=10 h=0.1 L=50000 eps in [0.68611869, 0.68613869]
+[conv grid L=20000]
+conv n=100 h=0.1 L=20000 eps in [2.61152322, 2.61202322]
+## n=1000 and integer decisions (earlier run of the same code)
+adaptive n=1000 h=0.1 M=256 A(0)=0.57104413326536 eps=8.3037901767 t=40.6s
+adaptive n=1000 h=0.1 M=1024 A(0)=0.57104520363909 eps=8.3038130533 t=685.9s
+adaptive n=938 h=0.1 M=1024 A(0)=0.55638013244416 eps=7.9963494893 t=737.8s
+adaptive n=939 h=0.1 M=1024 A(0)=0.55662272981102 eps=8.0013663834 t=620.0s
+conv n=1000 h=0.1 L=4000 eps in [9.82545342, 9.85045342]
+conv n=706 x=8.0 C in [9.865409147e-07, 9.976010557e-07]
+[conv grid L=2966]
+conv n=707 x=8.0 C in [9.758041347e-07, 1.051977431e-06]
+fixed n=1000 h=0.1 B(0)=0.57089581794627 eps=8.30064516027
+fixed n=939 h=0.1 B(0)=0.55646753890188 eps=7.99815947307
+fixed n=940 h=0.1 B(0)=0.55670977621664 eps=8.00317581557

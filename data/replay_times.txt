@@ -1,0 +1,7 @@
+# Release replay, 2026-12-12, arm64 macOS, Apple clang, Python 3.12, one thread; seconds wall time
+run.py exit=0 seconds=40
+capacity.py exit=0 seconds=7
+envelope.py exit=0 seconds=5
+global_gap.py exit=0 seconds=37
+check_blocks.py exit=0 seconds=13
+identities.py exit=0 seconds=12

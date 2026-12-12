@@ -1,0 +1,8 @@
+method,calls,certified,source
+"pure DP at level h",238,no,code/accountants.py
+one-call convolution,706,yes,code/capacity.py
+"zCDP, standard conversion",727,no,code/accountants.py
+"zCDP, improved conversion",841,no,code/accountants.py
+"exact Renyi, improved conversion",843,no,code/accountants.py
+adaptive (exact),938,yes,code/capacity.py
+predetermined (exact),939,yes,code/capacity.py

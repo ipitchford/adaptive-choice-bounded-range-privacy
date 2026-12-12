@@ -1,0 +1,195 @@
+{
+ "schemaVersion": "1.0",
+ "provenance": "Compiled 12 December 2026 for 0.1.0-candidate from the internal domain review of 12 December 2026 (dated searches and sources read) and Sections 1.3 and 6 of the paper. The Evidence Press catalogue (https://evidencepress.org/feed.json, 386 items, checked 12 December 2026) holds one related release, on shuffled Gaussian mechanisms with adaptive queries (doi:10.5281/zenodo.25102316), which concerns a different mechanism class and shares no result. It records scrutiny performed, not historical priority.",
+ "contributionMap": [
+  {
+   "claim": "Theorem 2.1: uniform expansion of the optimal adaptive and predetermined privacy profiles of n bounded-range calls; the largest gap in delta is b gamma log n / sqrt(2 pi n) + O(b/sqrt n)",
+   "unit": "statement",
+   "paperLocation": "Theorem 2.1, Section 2.2; proof Section 3",
+   "searches": [
+    {
+     "date": "2026-12-12",
+     "corpus": "Semantic Scholar citing works of arXiv:1909.13830 (13 indexed) and relevance search; internal domain review of the draft, 12 December 2026 (private input, not shipped)",
+     "query": "citations of Dong-Durfee-Rogers; \"bounded range\" composition adaptive nonadaptive; cost of adaptivity exponential mechanism"
+    },
+    {
+     "date": "2026-12-12",
+     "corpus": "web and arXiv searches, English language, about ten queries; internal domain review of the draft, 12 December 2026 (private input, not shipped)",
+     "query": "adaptive versus non-adaptive bounded-range composition; asymptotic gap; 2025-2026 bounded-range accounting; privacy loss distribution dominating pairs; one-call sharp profile"
+    },
+    {
+     "date": "2026-12-12",
+     "corpus": "adjacent areas named in Section 6 of the paper; internal domain review of the draft, 12 December 2026 (private input, not shipped)",
+     "query": "controlled random walks; sublinear expectations (Fang, Peng, Shao and Song); adaptive channel discrimination (Hayashi); optimal martingale control"
+    }
+   ],
+   "closestPriorWork": "Dong, Durfee and Rogers (arXiv:1909.13830): binary reduction, predetermined formula, adaptive recursion and the collapse conjecture; central limit theorems for privacy loss (Sommer, Meiser and Mohammadi 2019; Dong, Roth and Su 2022) give the first-order Gaussian behaviour",
+   "verdict": "new-in-bounded-search",
+   "verdictNote": "the second-order log n term and its uniformity are the contribution; the paper says its searches were bounded; no priority claim"
+  },
+  {
+   "claim": "Corollaries 2.2 and 2.3: extra epsilon at fixed delta is a(h) log n + O(b^2(1 + log n/B)) with a = h^2/72 + O(h^4); feedback costs (a/mu) log N + O(1) calls with a/mu = 1/9 + O(h^2)",
+   "unit": "statement",
+   "paperLocation": "Corollaries 2.2 and 2.3, Section 2.2",
+   "searches": [
+    {
+     "date": "2026-12-12",
+     "corpus": "Semantic Scholar citing works of arXiv:1909.13830 (13 indexed) and relevance search; internal domain review of the draft, 12 December 2026 (private input, not shipped)",
+     "query": "citations of Dong-Durfee-Rogers; \"bounded range\" composition adaptive nonadaptive; cost of adaptivity exponential mechanism"
+    },
+    {
+     "date": "2026-12-12",
+     "corpus": "web and arXiv searches, English language, about ten queries; internal domain review of the draft, 12 December 2026 (private input, not shipped)",
+     "query": "adaptive versus non-adaptive bounded-range composition; asymptotic gap; 2025-2026 bounded-range accounting; privacy loss distribution dominating pairs; one-call sharp profile"
+    }
+   ],
+   "closestPriorWork": "Dong, Durfee and Rogers (finite separation, constant mu); Harrison and Manurangsi 2026 (mu in the exact zCDP characterisation)",
+   "verdict": "new-in-bounded-search",
+   "verdictNote": "answers the conjecture in the epsilon metric; no priority claim"
+  },
+  {
+   "claim": "Theorem 4.1 and Corollaries 4.2-4.3: error of convolving sharp block profiles, threshold sqrt(n) log n, small-range variance ratio q_k = 1 + (log k)/(9k) + O(1/k)",
+   "unit": "statement",
+   "paperLocation": "Section 4",
+   "searches": [
+    {
+     "date": "2026-12-12",
+     "corpus": "web and arXiv searches, English language, about ten queries; internal domain review of the draft, 12 December 2026 (private input, not shipped)",
+     "query": "adaptive versus non-adaptive bounded-range composition; asymptotic gap; 2025-2026 bounded-range accounting; privacy loss distribution dominating pairs; one-call sharp profile"
+    }
+   ],
+   "closestPriorWork": "Ganev et al. 2026 (sharp one-call profile; looseness of convolving worst-case pairs); Lebeda et al. 2025 (pitfalls in subsampled accounting); Zhu, Dong and Wang 2021 (dominating pairs)",
+   "verdict": "partially-known-cited",
+   "verdictNote": "the qualitative looseness is known; the quantitative threshold is the contribution; no priority claim"
+  },
+  {
+   "claim": "Proposition 5.1 and Section 5: two-sided certified finite algorithm for the adaptive optimum; certified limits 938 adaptive, 939 predetermined and 706 one-call convolution at h = 0.1 and (8, 1e-6); certified budgets at h = 1",
+   "unit": "method",
+   "paperLocation": "Section 5",
+   "searches": [
+    {
+     "date": "2026-12-12",
+     "corpus": "web and arXiv searches, English language, about ten queries; internal domain review of the draft, 12 December 2026 (private input, not shipped)",
+     "query": "adaptive versus non-adaptive bounded-range composition; asymptotic gap; 2025-2026 bounded-range accounting; privacy loss distribution dominating pairs; one-call sharp profile"
+    }
+   ],
+   "closestPriorWork": "Dong, Durfee and Rogers (exact recursion, computed without certified error control); Murtagh and Vadhan (hardness for heterogeneous ranges)",
+   "verdict": "new-in-bounded-search",
+   "verdictNote": "certified under the arithmetic assumptions of Appendix A; no priority claim"
+  }
+ ],
+ "sourcesReadInFull": [
+  {
+   "citation": "J. Dong, D. Durfee and R. Rogers, Optimal differential privacy composition for exponential mechanisms and the cost of adaptivity, arXiv:1909.13830 v2",
+   "usedFor": "binary reduction, predetermined formula, adaptive recursion, statement of the conjecture",
+   "readWhat": "the whole paper; in detail Theorem 3, Lemmas 3.2 and 4.1-4.2, concluding section",
+   "evidenceLocator": "https://doi.org/10.48550/arXiv.1909.13830",
+   "date": "2026-12-12"
+  },
+  {
+   "citation": "G. Ganev, V. Doroshenko, A. Ganesh, J. F. Gomez, R. McKenna and B. Kulynych, Tight end-to-end accounting for differentially private synthetic data, arXiv:2610.17249",
+   "usedFor": "sharp one-call profile",
+   "readWhat": "abstract and summary of the one-call result",
+   "evidenceLocator": "https://doi.org/10.48550/arXiv.2610.17249",
+   "date": "2026-12-12"
+  },
+  {
+   "citation": "C. Harrison and P. Manurangsi, Exact zCDP characterizations for fundamental differentially private mechanisms, FORC 2026",
+   "usedFor": "the constant mu",
+   "readWhat": "abstract and summary",
+   "evidenceLocator": "https://doi.org/10.4230/LIPIcs.FORC.2026.3",
+   "date": "2026-12-12"
+  }
+ ],
+ "limitationTriage": [
+  {
+   "limitation": "All O(.) constants are existential, so the asymptotic results describe trends, not certificates",
+   "closingQuestion": "Can explicit constants be computed?",
+   "triedOrSearched": "not attempted; the finite certified tables and the calculator are offered for decisions instead",
+   "estimatedCost": "research problem",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "stated in Section 2, Section 6 and on every public surface"
+  },
+  {
+   "limitation": "At fixed h the log n coefficient is supported by proof, not by the finite data; at h = 1 the increments have not reached a log 2 by n = 800",
+   "closingQuestion": "Can certified computation reach the asymptotic regime?",
+   "triedOrSearched": "h = 1 certified to n = 800; at n = 1600 the binary64 enclosure becomes vacuous; the small-range coefficient is checked by the integer q_k computation",
+   "estimatedCost": "a new enclosure with wider exponent range",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "stated in Section 5.5"
+  },
+  {
+   "limitation": "The standard-accountant comparisons (238, 727, 841, 843 calls) and the independent reimplementation are uncertified",
+   "closingQuestion": "Would certifying them change any claim?",
+   "triedOrSearched": "each is evaluated at N and N + 1 with visible margins at 50 digits",
+   "estimatedCost": "days",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "they are comparisons, not claims of the paper, and are labelled uncertified"
+  },
+  {
+   "limitation": "The rule of thumb N_A = N_B - (a/mu) log N_B is empirical",
+   "closingQuestion": "Is the O(1) term in Corollary 2.3 bounded explicitly?",
+   "triedOrSearched": "agreement in four certified settings",
+   "estimatedCost": "research problem",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "stated in Sections 2 and 5.7"
+  },
+  {
+   "limitation": "Homogeneous model only: common public range, fixed horizon, fresh randomness; no adaptively chosen ranges, horizons or budgets; no mixtures with Gaussian steps",
+   "closingQuestion": "Does the recursion extend to fixed Gaussian steps?",
+   "triedOrSearched": "named as a next step in Section 6, not carried out",
+   "estimatedCost": "research problem",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "out of scope for this version"
+  },
+  {
+   "limitation": "Proofs checked internally only (AI-assisted readings and an adversarial audit by a second AI system); not refereed, not formalised",
+   "closingQuestion": "Can a specialist referee confirm Section 3?",
+   "triedOrSearched": "five internal readings, a three-part adversarial audit, symbolic checks of the constants; no error found",
+   "estimatedCost": "weeks of specialist reading",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "needs external refereeing; stated on every public surface"
+  },
+  {
+   "limitation": "The certified scripts other than run.py and global_gap.py rely on assert statements and do not refuse to run under python -O",
+   "closingQuestion": "Would an explicit guard change any result?",
+   "triedOrSearched": "release replay and CI run every certified script without -O; their outputs match the recorded logs exactly",
+   "estimatedCost": "minutes, but it changes reviewed code",
+   "decision": "OPEN",
+   "cheap": true,
+   "reasonOpen": "the README instructs running with assertions enabled; no result depends on it",
+   "whyNotClosedNow": "adding guards would change the frozen, reviewed code after review; it is recorded for the next version"
+  },
+  {
+   "limitation": "The prior-work search was bounded and mostly English-language",
+   "closingQuestion": "Could an equivalent result exist in robust option pricing or sequential testing?",
+   "triedOrSearched": "adjacent areas searched (Section 6)",
+   "estimatedCost": "open-ended",
+   "decision": "OPEN",
+   "cheap": false,
+   "reasonOpen": "no priority claim is made"
+  }
+ ],
+ "extensionScout": {
+  "by": "review lead, with the internal AI-assisted review",
+  "date": "2026-12-12",
+  "proposals": [
+   "convert the log n law into a call count",
+   "certify a larger range to see the log n growth",
+   "compare with standard accountants",
+   "a practitioner calculator"
+  ],
+  "actions": [
+   "Corollary 2.3 added",
+   "certified h = 1 table for 25 <= n <= 800 added (Section 5.5)",
+   "Table 4 added with uncertified labels",
+   "code/calculator.py added (Section 5.7)"
+  ]
+ }
+}

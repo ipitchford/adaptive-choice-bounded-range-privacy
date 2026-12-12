@@ -1,0 +1,18 @@
+Environment
+Checks: Python 3.11 or later (release replay: CPython 3.12.11 through uv 0.10.4) with numpy, scipy (global_gap.py,
+independent_check.py), sympy (identities.py), mpmath (accountants.py, calculator.py --compare) and matplotlib (make_figure.py);
+a C++20 compiler with GMP (gmpxx) and signed 128-bit integers. Single-threaded: OMP_NUM_THREADS=1. Assertions enabled
+(never python -O).
+Paper: tectonic manuscript.tex (the figure PDF beside the source).
+Not formalised: there are no Lean or other proof-assistant files in this release.
+Release replay (12 December 2026): macOS on Apple silicon, Apple clang 21, Homebrew GMP 6.3.0, CPython 3.12.11, numpy 2.5.5,
+scipy 1.18.1, sympy 1.14.0, mpmath 1.3.0, matplotlib 3.11.2, one thread; all six certified commands reproduced the recorded
+logs exactly (REPLAY_RECEIPT.md).
+Original development: x86-64 Linux, GCC 14.2, Python 3.12 (data/replay.log). Across platforms only the diagnostic
+"fallbacks" count printed by adaptive.cpp differs (the number of hull decisions settled by exact rational arithmetic);
+the enclosures are identical.
+CI: GitHub runner ubuntu-24.04, system g++ and libgmp-dev, uv 0.10.4 with CPython 3.12 and the package versions pinned
+(--with numpy==2.5.5 --with scipy==1.18.1 --with sympy==1.14.0 --with mpmath==1.3.0 --with matplotlib==3.11.2). It checks SHA256SUMS, runs the six certified commands and compares their outputs with data/replay_*.log
+(for run.py the "fallbacks N" token is removed from both sides first), then runs calculator.py 1 10 8 1e-6 --compare and
+checks N_B = 939 and N_A = 938, and runs accountants.py 0.1 8 1e-6 and checks 238, 727, 841 and 843. No timing lines are
+compared. Not a locked container.

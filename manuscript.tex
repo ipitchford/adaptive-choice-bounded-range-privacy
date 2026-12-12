@@ -1,0 +1,795 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,top=25mm,bottom=26mm,headheight=14pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools,mathpazo,microtype,booktabs,xcolor,fancyhdr,enumitem,graphicx,tabularx,array}
+\usepackage[colorlinks=true]{hyperref}
+\definecolor{ink}{HTML}{174B49}\definecolor{berry}{HTML}{893552}
+\hypersetup{linkcolor=ink,urlcolor=ink,citecolor=berry,pdftitle={The cost of adaptive choice in bounded-range differential privacy},pdfauthor={Anonymous}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\textcolor{ink}{Bounded-range differential privacy}}\fancyhead[R]{\small\textcolor{ink}{The cost of adaptive choice}}
+\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{thm}{Theorem}[section]\newtheorem{lem}[thm]{Lemma}
+\newtheorem{cor}[thm]{Corollary}\newtheorem{prop}[thm]{Proposition}
+\theoremstyle{remark}\newtheorem{rem}[thm]{Remark}
+\newcommand{\E}{\mathbb E}\newcommand{\R}{\mathbb R}
+\newcommand{\Var}{\operatorname{Var}}\newcommand{\eps}{\varepsilon}
+\newcommand{\ph}{\varphi}\newcommand{\cL}{\mathcal L}
+\newcommand{\cN}{\mathcal N}\newcommand{\cP}{\mathcal P}
+\newcommand{\bx}{\bar\Phi}\newcommand{\abs}[1]{\left|#1\right|}
+\newcommand{\pos}[1]{\left(#1\right)_+}
+\newcommand{\G}{\mathcal G}\newcommand{\D}{\mathrm d}
+\newcommand{\HH}{\mathcal H}\newcommand{\ind}{\mathbf{1}}
+\setlist{itemsep=2pt,topsep=4pt}\setlength{\parindent}{1.2em}
+\setlength{\parskip}{2pt}\setlength{\emergencystretch}{1.8em}
+\allowdisplaybreaks[2]\raggedbottom
+\begin{document}
+\thispagestyle{plain}
+{\small\sffamily\color{berry}\bfseries PRIVACY ACCOUNTING \hfill 12 DECEMBER 2026}\par
+\vspace{5mm}
+{\noindent\color{ink}\fontsize{23}{27}\selectfont\bfseries The cost of adaptive choice in\\bounded-range differential privacy\par}
+\vspace{3mm}
+\noindent Anonymous\quad{\small Version 0.1.0-candidate\quad DOI~\href{https://doi.org/10.5281/zenodo.25136479}{10.5281/zenodo.25136479}}\par
+\vspace{2mm}
+\noindent{\small\textit{Status.} AI-assisted research. The proofs and computations were checked internally, including an independent reimplementation of the numerical comparisons. This work has not been peer reviewed and is not formalised in a proof assistant. Text CC0-1.0; original code MIT.}\par
+\vspace{3mm}
+\noindent\textbf{Abstract.}
+An analyst who runs $n$ private selections, such as exponential mechanisms, can fix every choice in advance or choose each one after seeing the earlier answers. Dong, Durfee and Rogers showed that feedback can weaken the best possible privacy guarantee and conjectured that the difference disappears as $n$ grows. For mechanisms whose privacy loss lies in an interval of common width $h$ (bounded range), we prove a uniform expansion of the two optimal privacy profiles. Read as in that paper, with $\delta$ compared at fixed $\eps$, the conjecture holds: for fixed $h$ the largest difference in $\delta$ is of order $(\log n)/\sqrt n$. Read as extra $\eps$ at fixed $\delta\in(0,1)$, the gap does not vanish. It grows like $a(h)\log n$ with $a(h)=h^2/72+O(h^4)$, and vanishes again when $h$ shrinks like $n^{-1/2}$. In budget terms feedback costs $(a/\mu)\log n+O(1)$ calls, where $\mu$ is the largest expected loss per call and $a/\mu=1/9+O(h^2)$. A second result measures a larger loss. Composing sharp profiles of separate blocks of calls, as privacy-loss-distribution software does, allows a different worst case at every threshold; at fixed $h$ this error vanishes exactly when the block length grows faster than $\sqrt n\log n$. Certified computations at $h=0.1$ and $(\eps,\delta)=(8,10^{-6})$ give limits of 938 adaptive calls and 939 predetermined calls, against 706 when the sharp one-call profile is convolved. High-precision, uncertified evaluations of standard accountants give 727 to 843. A calculator returns certified call limits for other settings.
+
+\tableofcontents
+
+\section{What does it cost to choose the next query?}\label{sec:intro}
+
+\subsection{The question in plain terms}
+Differential privacy protects individuals by adding randomness to every answer computed from a dataset. Each answer leaks a little, and a \emph{privacy accountant} adds up the leakage of a whole session so that the analyst can stop before a total budget $(\eps,\delta)$ is exhausted. Smaller $\eps$ and $\delta$ mean stronger protection. The quantity $\delta$ bounds a difference of weighted event probabilities; it is not the probability of a breach.
+
+Many private analyses repeatedly \emph{select} something: the most frequent item, a good split, a quantile, the next marginal to measure in synthetic-data generation. The standard tool is the exponential mechanism of McSherry and Talwar \cite{mt}, which samples a candidate with probability proportional to $\exp(\text{score})$. Durfee and Rogers \cite{dr} observed that such mechanisms satisfy a sharper condition than ordinary $\eps$-differential privacy: the log likelihood ratio between neighbouring datasets lies in an interval of width $h$, called the \emph{range}. Range $h$ implies $h$-differential privacy, and $h$-differential privacy implies range $2h$.
+
+An analyst can fix all $n$ selections before seeing any answers (\emph{predetermined} or non-adaptive use) or let each answer decide what to ask next (\emph{adaptive} use). In practice almost every interactive analysis is adaptive. For ordinary $\eps$-differential privacy the worst cases coincide, because randomised response is a single worst mechanism for every threshold \cite{kov}. Dong, Durfee and Rogers \cite{ddr,full} found that bounded-range mechanisms behave differently. Feedback can strictly weaken the best possible guarantee, and computing it reduces to a continuous optimisation at every node of a binary tree. In the discussion of the full paper they conjecture that the asymptotic gap collapses, and they ask for strong finite control.
+
+This paper answers that question with an asymptotic theorem, a quantified side result about accountants, and certified finite numbers. The headline answers are these.
+\begin{enumerate}[leftmargin=1.6em]
+\item \emph{The conjecture is true in the metric used by Dong, Durfee and Rogers.} The largest difference in $\delta$ at a fixed $\eps$ tends to zero like $(\log n)/\sqrt n$.
+\item \emph{In the metric practitioners budget with, it is false but tiny.} At fixed $\delta$ the extra $\eps$ grows like $a(h)\log n$. Converted into calls, feedback costs about $(\log n)/9$ calls, plus a bounded number. In the certified example at $h=0.1$ the cost is exactly one call out of 939.
+\item \emph{The choice of accountant matters far more.} Convolving the sharp worst-case profile of single calls, a natural use of privacy-loss-distribution software, certifies only 706 calls in the same example. That is worse than standard Rényi or concentrated-privacy accounting, because the one-call worst case mixes different mechanisms at different thresholds. Section~\ref{sec:block} explains exactly how large blocks must be before this loss disappears.
+\end{enumerate}
+
+Figure~\ref{fig:main} shows both effects: the slow growth of the extra $\eps$ caused by feedback, and the much larger spread between accountants.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/adaptivity.pdf}
+\caption{(a) Certified extra $\eps$ needed for adaptive rather than predetermined choice at range $h=1$, against the number of calls (log scale), for two values of $\delta$; dotted lines have the asymptotic slope $a(h)\log n$ of Corollary~\ref{inverse}, anchored at the last point. The gap grows but has not yet reached its asymptotic slope. (b) Largest number of calls of range $h=0.1$ that fit in the budget $(\eps,\delta)=(8,10^{-6})$ under different accountants. Dark bars are certified; light bars are high-precision evaluations without rigorous error control (Table~\ref{tab:acc}).}\label{fig:main}
+\end{figure}
+
+\subsection{What is claimed and what is not}
+Table~\ref{tab:claims} lists the claims and how each was checked. ``Proof'' means a written mathematical proof in this paper, checked internally but not refereed or formalised. ``Certified'' means a computation with directed rounding and explicit error bounds under the stated arithmetic assumptions (Appendix~\ref{app:arith}). ``Uncertified'' means a high-precision evaluation without rigorous error control.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}X>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+Result & Statement & Support\\
+\midrule
+Theorem~\ref{main} & Uniform expansion of adaptive and predetermined profiles; gap in $\delta$ is $b\gamma\log n/\sqrt{2\pi n}+O(b/\sqrt n)$ & Proof (\S\ref{sec:proof})\\
+Corollary~\ref{inverse} & Extra $\eps$ at fixed $\delta$ is $a\log n+O(b^2\{1+(\log n)/B\})$; small-range limits & Proof\\
+Corollary~\ref{calls} & Feedback costs $(a/\mu)\log N+O(1)$ calls; $a/\mu=1/9+O(h^2)$ & Proof\\
+Theorem~\ref{block}, Corollaries~\ref{critical}--\ref{smblock} & Cost of convolving sharp block profiles; threshold $\sqrt n\log n$; small-range variance ratio $q_k$ & Proof; $q_k$ also certified by integer arithmetic\\
+Proposition~\ref{mesh} & Two-sided finite algorithm for the adaptive optimum & Proof\\
+Section~\ref{sec:finite} tables & Budgets at $h=0.1$ for $n=10,100,1000$; limits 938, 939, 706 at $(8,10^{-6})$; uniform gap bounds & Certified; reproduced independently (uncertified)\\
+Section~\ref{sec:growth} & Extra $\eps$ at $h=1$, $25\le n\le800$ & Certified\\
+Table~\ref{tab:acc} & Limits of standard accountants & Uncertified\\
+\midrule
+\multicolumn{3}{@{}p{\dimexpr\textwidth}@{}}{\emph{Not claimed:} explicit values of the constants in the $O(\cdot)$ terms; any result for ranges that differ between calls, for horizons or budgets chosen adaptively, or for mechanisms outside the bounded-range class; the computational complexity of the exact adaptive optimum; any statement about harm in a deployed system. No priority claim is made.}\\
+\bottomrule
+\end{tabularx}
+\caption{Claims of the paper and how each was checked.}\label{tab:claims}
+\end{table}
+
+\subsection{What is new}
+The binary reduction, the predetermined formula and the adaptive recursion are due to Dong, Durfee and Rogers \cite{full}. The constant $\mu$ appears there and in the exact zero-concentrated characterisation of Harrison and Manurangsi \cite{hm}. The sharp one-call profile is known \cite{ganev}, and the looseness of convolving worst-case pairs has been noted before \cite{ganev,lebeda}. The Gaussian first-order behaviour of composed privacy profiles follows from central limit theorems for privacy loss \cite{sommer,drs}. What we add is the second-order term: a uniform expansion that isolates the $\log n$ correction created by feedback, its consequences for budgets and call counts, a quantitative threshold for block convolution, and certified finite comparisons. Our searches located no earlier proof of these statements, but they were bounded (Section~\ref{sec:scope}).
+
+A related Evidence Press release \cite{epshuffle} studies adaptive queries for shuffled Gaussian mechanisms in private training. It concerns a different mechanism class, worst-case pairs of Gaussian mixtures and forward privacy loss, and shares no result with this paper.
+
+\subsection{How to read the paper}
+Section~\ref{sec:model} sets up the model and states the main theorem and its consequences for budgets. Section~\ref{sec:proof} proves the theorem; readers interested only in the conclusions can skip it. Section~\ref{sec:block} treats convolution of block profiles. Section~\ref{sec:finite} gives the certified algorithm, the finite tables, the $h=1$ growth check, a comparison with standard accountants and the calculator. Section~\ref{sec:scope} discusses scope, and Section~\ref{sec:summary} summarises the paper in plain English. Table~\ref{tab:notation} collects the notation.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Symbol & Meaning\\
+\midrule
+$h$ & range: width of the interval containing each call's privacy loss\\
+$n$ & number of calls (fixed and public)\\
+$f(w)=(1-e^w)_+$ & payoff whose expectation gives the excess $\sup_D\{P(D)-e^xQ(D)\}$\\
+$A_n,\ B_n$ & optimal adaptive and predetermined privacy profiles ($\delta$ as a function of $x=\eps$)\\
+$\eps_F(\delta)$ & smallest $x\ge0$ with $F(x)\le\delta$ (budget at level $\delta$)\\
+$p_t,\ L_t$ & binary experiment \eqref{binary}: loss $t$ or $t-h$\\
+$t_*,\ \mu,\ b^2$ & action maximising mean loss; that mean; the variance there \eqref{const}\\
+$d,\ \gamma,\ a$ & variance slope, $\gamma=d^2/2$, $a=b^2\gamma$ (coefficient of $\log n$)\\
+$B=b\sqrt n,\ z$ & standard deviation of $n$ calls; standardised threshold $(x-n\mu)/B$\\
+$\G(M,V;x)$ & payoff smoothed by a normal law with mean $M$ and variance $V$\\
+$\ph,\ \Phi,\ \bx$ & standard normal density, distribution and survival functions\\
+$W(z)$ & weight $(1+z^2)^{-1}$ in the error terms\\
+$X_k,\ C_{m,k}$ & representing loss of the sharp $k$-call profile; convolution of $m$ copies\\
+$\Delta_k,\ q_k$ & excess mean of $X_k$; small-range variance ratio\\
+$M,\ \eta$ & action mesh in Section~\ref{sec:finite} and its spacing $h/M$\\
+\bottomrule
+\end{tabularx}
+\caption{Notation. In Section~\ref{sec:proof} the letters $D,\ E_n,\ H_n,\ K,\ L_n$ have local meanings defined there.}\label{tab:notation}
+\end{table}
+
+\section{Model and main results}\label{sec:model}
+\subsection{Model and existing reduction}
+Fix an ordered pair of neighbouring inputs with output laws $P,Q$. The log likelihood ratio $L=\log(\D P/\D Q)$ under $P$ is the privacy loss. The mechanism has range $h$ if for each such pair $L$ lies almost surely in some interval $[t-h,t]$, $0\le t\le h$, with mutual absolute continuity. The interval may depend on the pair. For the exponential mechanism the bound follows if the change in the log of the unnormalised weights has oscillation at most $h$ across outputs. This parameter can differ from the usual pure differential privacy parameter. We use natural logarithms throughout.
+
+For a transcript with loss $S$, the directed excess at threshold $x$ is
+\[
+ \sup_D\{P(D)-e^x Q(D)\}=\E_P f(x-S),\qquad f(w)=(1-e^w)_+ .
+\]
+Taking the supremum over ordered neighbours includes the reverse direction. We consider $n$ calls with the same public bound $h$, fresh randomness and all past outputs available. Let $A_n(x)$ be the worst excess under adaptive selection and $B_n(x)$ under selection in advance. For $F=A_n,B_n$ define
+\[
+ \eps_F(\delta)=\inf\{x\ge0:F(x)\le\delta\}.
+\]
+This gives a transcript guarantee in the usual $(\eps,\delta)$ sense.
+
+The binary reduction in \cite[Theorem 3, Lemmas 3.2 and 4.1--4.2]{full} uses
+\begin{equation}\label{binary}
+ L_t=t-h I,\qquad I\sim{\rm Bernoulli}(p_t),\qquad
+ p_t=\frac{e^t-1}{e^h-1},\qquad 0\le t\le h.
+\end{equation}
+Here $p_t$ is the probability of a downward step under $P$. Since $\E e^{-L}=1$, replacing $e^{-L}$ by its two endpoints with the same conditional mean increases every convex payoff of this likelihood ratio. Equivalently the original experiment is a post-processing of the binary one. The endpoint experiments themselves are allowed, with $Q$ obtained by weighting by $e^{-L_t}$. On a two-input space one can use the two log probabilities as exponential scores. Thus for $T_tF(x)=\E F(x-L_t)$,
+\begin{equation}\label{bell}
+ A_0=B_0=f,\qquad A_{n+1}=\sup_t T_t A_n,\qquad
+ B_n=\sup_t T_t^n f .
+\end{equation}
+The last identity uses the equal-action theorem of \cite{full}, including for predetermined \emph{unequal} choices. It suffices there to consider $x\ge0$, since both profiles satisfy $F(-x)=1-e^{-x}+e^{-x}F(x)$ by reversing experiments. The order of the expectation and supremum in \eqref{bell} is decisive. It allows the adversary to choose a different continuation after each answer.
+
+\subsection{Main result}
+Write $\ph,\Phi,\bx$ for the standard normal density, distribution and survival functions. Put $m(t)=t-hp_t$, $v(t)=h^2p_t(1-p_t)$ and
+\begin{align}
+ t_*&=\log((e^h-1)/h), & p_*&=1/h-1/(e^h-1),\notag\\
+ \mu&=m(t_*)=t_*-1+h/(e^h-1), & b^2&=v(t_*),\label{const}\\
+ d&=\frac{v'(t_*)}{2b^2}=\frac{h(1-2p_*)}{2b^2}, &
+ \gamma&=\frac{d^2}{2},\qquad a=b^2\gamma .\notag
+\end{align}
+The unique maximiser of $m$ is $t_*$ and $m''(t_*)=-1$. The constant $\mu$ already enters the composition analysis in \cite{full} and the tight concentrated privacy bound of Harrison and Manurangsi \cite{hm}. As $h\downarrow0$,
+\begin{equation}\label{small}
+ b=h/2+O(h^3),\qquad \mu=b^2/2+O(b^4),\qquad
+ \gamma=1/18+O(h^2),\qquad a=h^2/72+O(h^4).
+\end{equation}
+Indeed $p_*=1/2-h/12+O(h^3)$, and $p_*<1/2$ for all $h>0$ by $\coth(h/2)>2/h$. In particular $a>0$. A symbolic expansion gives $a=h^2/72-h^4/12960+O(h^6)$ and $a/\mu=1/9+O(h^2)$; numerically $a/\mu=0.1111$, $0.1113$ and $0.1120$ at $h=0.1$, $0.5$ and $1$.
+
+The intuition is simple. The action $t_*$ maximises the expected loss of one call, and a fixed policy that always uses it gives a normal approximation with mean $n\mu$ and variance $nb^2$. The variance changes to first order when the action moves away from $t_*$, while the mean changes only to second order. An adaptive analyst can therefore buy extra spread, at negligible cost in mean, on exactly those histories where extra spread helps. The gain at each step is of order $1/n$ in the density coefficient, and summing over the horizon produces $\log n$.
+
+For $Z\sim\cN(0,1)$ define the smoothed payoff
+\[
+ \G(M,V;x)=\E f(x-M-\sqrt V Z)
+ =\bx(z)-e^{x-M+V/2}\bx(z+\sqrt V),\quad z=(x-M)/\sqrt V.
+\]
+This is an analytic comparison function. A Gaussian privacy loss would require $M=V/2$. Retaining the two parameters separately is essential here.
+
+\begin{thm}[Uniform expansion]\label{main}
+Fix $H<\infty$. Uniformly for $0<h\le H$, $x\in\R$ and $n\ge2$, put
+$z=(x-n\mu)/(b\sqrt n)$, $W(z)=(1+z^2)^{-1}$ and $G=\G(n\mu,nb^2;x)$. Then
+\begin{align}
+ A_n(x)&=G+\frac{b\gamma\log n}{\sqrt n}\ph(z)
+            +O_H\left(\frac b{\sqrt n} W(z)\right),\label{A}\\
+ T_{t_*}^n f(x)&=G+O_H\left(\frac b{\sqrt n} W(z)\right),\label{fixed}\\
+ 0\le B_n(x)-T_{t_*}^n f(x)&\le C_H b/\sqrt n .\label{B}
+\end{align}
+Consequently
+\[
+ \sup_{x\ge0}(A_n(x)-B_n(x))
+ =\frac{b\gamma\log n}{\sqrt{2\pi n}}+O_H(b/\sqrt n).
+\]
+\end{thm}
+
+The last assertion follows by evaluating at $n\mu\ge0$. The constants in the $O(\cdot)$ terms are shown to exist but are not computed; we make no claim about their size. Section~\ref{sec:finite} provides numerical bounds without substituting an asymptotic expression for a privacy certificate.
+
+\begin{cor}[Privacy budgets]\label{inverse}
+For fixed $\delta\in(0,1)$ let $B=b\sqrt n$ and $z_\delta=\bx^{-1}(\delta)$.
+If $B\to\infty$ with $0<h\le H$, then
+\begin{equation}\label{inverseEq}
+ \eps_{A_n}(\delta)-\eps_{B_n}(\delta)
+   =a\log n+O_{H,\delta}\!\left(b^2\{1+(\log n)/B\}\right).
+\end{equation}
+For fixed $h$, the predetermined budget is $n\mu+Bz_\delta+O_{h,\delta}(1)$.
+If $h\to0$ and $h\sqrt{\log n}\to\tau\in[0,\infty]$ in this regime, the gap tends to $\tau^2/72$, with the infinite limit allowed.
+
+For $h=2\beta/\sqrt n$, $\beta>0$ fixed, write $F_\beta(x)=\G(\beta^2/2,\beta^2;x)$. If $0<\delta\le F_\beta(0)$, define $x_0\ge0$ by $F_\beta(x_0)=\delta$ and $z_0=x_0/\beta-\beta/2$. Then
+\begin{equation}\label{invSmall}
+ \eps_{A_n}(\delta)-\eps_{B_n}(\delta)
+  =\frac{\beta\ph(z_0)}{18 e^{x_0}\bx(z_0+\beta)}
+    \frac{\log n}{n}+O_{\beta,\delta}(1/n).
+\end{equation}
+For $\delta>F_\beta(0)$ both budgets eventually vanish.
+\end{cor}
+\begin{proof}
+Write $R(s)=\bx(s)/\ph(s)$. In the variable $z$, $G=\bx(z)-\ph(z)R(z+B)$ has derivative $-B\ph(z)R(z+B)$. For $B\to\infty$ this derivative is $-\ph(z)(1+O(1/B))$ on compact sets by the normal tail expansion, and the second derivative is bounded there. The root of $G=\delta$ (not the root of the adaptive profile) tends to $z_\delta$ with error $O(1/B)$ and is interior since $\mu/b^2$ is bounded below. Bracket each root using Theorem~\ref{main} and Taylor expansion of the smooth terms. In $x$ units the displacement between the roots is
+\[
+ a\log n\,\{1+O(1/B)\}
+ +O\!\left(B\{b/\sqrt n+(b\log n/\sqrt n)^2\}\right).
+\]
+The last error is $O_H(b^2)$ because $b\log^2 n/\sqrt n$ is bounded. The first contributes the other term in \eqref{inverseEq}. This proves the stated limits using \eqref{small}.
+For $h=2\beta/\sqrt n$ we have $G=F_\beta+O_\beta(1/n)$ locally and
+$F_\beta'(x)=-e^x\bx(x/\beta+\beta/2)$. The same bracketing gives \eqref{invSmall}. At $x_0=0$ only the predetermined root can incur a clipping error of order $1/n$ since the leading adaptive correction is positive.
+\end{proof}
+
+The $O(1)$ terms are not small at moderate sizes. At $h=0.1$, $n=1000$ and $\delta=10^{-6}$ the leading predetermined expression $n\mu+Bz_\delta$ is about $8.75$, while the certified budget is $8.30$. The finite tables in Section~\ref{sec:finite}, not the asymptotic formulae, should be used for decisions.
+
+\begin{cor}[Cost in calls]\label{calls}
+Fix $h>0$ and $\delta\in(0,1)$. For a total budget $\eps$ let $N_A(\eps)$ and $N_B(\eps)$ be the largest $n$ with $\eps_{A_n}(\delta)\le\eps$ and $\eps_{B_n}(\delta)\le\eps$ respectively. As $\eps\to\infty$,
+\[
+ N_B(\eps)-N_A(\eps)=\frac{a}{\mu}\log N_B(\eps)+O_{h,\delta}(1).
+\]
+\end{cor}
+\begin{proof}
+Both budgets are nondecreasing in $n$, since an extra call can have zero loss, and $A_n\ge B_n$ gives $N_A\le N_B$. By Corollary~\ref{inverse}, $\eps_{B_n}(\delta)=n\mu+b\sqrt n z_\delta+O(1)$, so $\eps_{B_{n+k}}(\delta)-\eps_{B_n}(\delta)=k\mu+O(k/\sqrt n+1)$ for $k\ge0$. In particular consecutive budgets differ by $O(1)$, so $\eps_{B_{N_B}}(\delta)=\eps+O(1)$ and likewise $\eps_{A_{N_A}}(\delta)=\eps+O(1)$. Hence $\eps_{B_{N_B}}-\eps_{B_{N_A}}=\eps_{A_{N_A}}-\eps_{B_{N_A}}+O(1)=a\log N_A+O(1)$. With $k=N_B-N_A$ this reads $k\{\mu+O(N_A^{-1/2})\}=a\log N_A+O(1)$. Thus $k=O(\log N_A)$, so $\log N_A=\log N_B+o(1)$ and the claim follows.
+\end{proof}
+
+At $h=0.1$ and $(\eps,\delta)=(8,10^{-6})$ the leading term $(a/\mu)\log 939$ equals $0.76$ calls; the certified difference is one call (Section~\ref{sec:finite}). The uncertified rule of thumb $N_A\approx N_B-(a/\mu)\log N_B$ reproduced the certified adaptive limit in the four settings we tried (Section~\ref{sec:calc}), but the $O(1)$ term is not controlled.
+\section{Proof of the uniform expansion}\label{sec:proof}
+\emph{Plan of the proof.} The recursion \eqref{bell} is nonlinear because of the supremum, so a central limit theorem alone cannot see the $\log n$ term. We construct explicit upper and lower comparison functions $H_n^\pm$ that differ from the Gaussian approximation by the logarithmic correction and by weighted error terms, and show by induction that the Bellman operator maps the lower function below its successor and the upper function above it (Lemma~\ref{compare}). Lemma~\ref{jitter} handles the predetermined profile. The final subsection starts the induction uniformly in $h$.
+
+The optimal mean has zero first derivative. The variance at that action has strictly positive first derivative. With $n$ calls left, a change of order $n^{-1/2}$ in the action can therefore improve the continuation value. Its preferred sign depends on how far the current transcript is from the target. Each remaining horizon contributes a term proportional to $1/n$ in the coefficient of the normal density. We prove this by constructing upper and lower solutions of \eqref{bell}. A separate argument controls all predetermined choices.
+
+The control of conditional means and variances also arises in limit theorems for sublinear expectations \cite[Theorem 3.2]{fang}. There the normalisation can depend on past outcomes and the test. Here the centre and scale must stay fixed across all policies. Channel discrimination \cite[Theorem 1]{hayashi} gives a related first-order conclusion about feedback. Neither a first-order exponent nor an ordinary central limit theorem distinguishes the two terms in \eqref{A}.
+
+\subsection{A derivative identity and the predetermined bound}
+For smooth $F$ differentiate $T_t F$ at fixed $x$. Putting $s=x-t$ gives
+\begin{equation}\label{kernel}
+ \partial_t T_tF(x)=\int_0^h K_t(r)(F''-F')(s+r)\,\D r,\qquad
+ K_t(r)=\frac{e^{h-r}-e^t}{e^h-1}.
+\end{equation}
+Indeed $F'(s+w)=e^w F'(s)+\int_0^w e^{w-r}(F''-F')(s+r)\,\D r$.
+Substitute this and its integral in the derivative. The $F'(s)$ terms cancel. The kernel has mass $m'(t)$, is bounded by one in modulus and changes sign at $h-t$. Formula \eqref{kernel} extends to functions with locally absolutely continuous first derivative. Distributionally $f''-f'$ is unit mass at zero.
+
+\begin{lem}\label{jitter}
+Uniformly in $x$ and $0<h\le H$, inequality \eqref{B} holds.
+\end{lem}
+\begin{proof}
+Smooth the terminal function by $J$ uniform on $[c,c+h]$, $c=\log((1-e^{-h})/h)$. Thus $\E e^{-J}=1$, $|J|\le h$ and $f_J(w)=\E f(w-J)\ge f(w)$ by convexity in $e^w$. At $t_*$ this costs $O_H(h/\sqrt n)$ after $n$ calls. The difference vanishes outside $[-h,h]$, is at most $h$ inside and sees at most three atoms of the binomial law, each $O_H(n^{-1/2})$ by Stirling's bounds since $p_*$ and $1-p_*$ are bounded away from zero.
+
+Write $p=p_t$, $q=1-p$, $u=(t-t_*)/b$. For $0<t<h$, commutation of translations gives the derivative of $T_t^n f_J(x)$ as $n$ times \eqref{kernel} applied to $T_t^{n-1} f_J$. The latter function's second derivative minus its first derivative, evaluated at $x-t+r$, is $1/h$ times one of two adjacent masses $M_{j-1},M_j$ of $\mathrm{Bin}(n-1,p)$ as $r$ runs from 0 to $h$. Use zero masses outside the support. This follows by tiling the line with translates of the jitter interval. When both masses vanish there is nothing to prove.
+
+Take the derivative towards the endpoint away from $t_*$. Its kernel has signed mass $-|m'(t)|\le-c_H h|u|$, since $m'(t)=1-e^{t-t_*}$ and $b\asymp_H h$. Its positive part has integral at most $C_H h p q$. On the left of $t_*$ the positive portion has length $t$, and on the right it has length $h-t$. Here $p\asymp_H t/h$ and $q\asymp_H(h-t)/h$. Subtract the smaller of the two masses inside the integral. With $\Delta=|M_j-M_{j-1}|$, the outward derivative is at most
+\begin{equation}\label{mass}
+ n\{-c_H |u|\min(M_j,M_{j-1})+C_H p q\Delta\}.
+\end{equation}
+Let $N_j=\Pr(\mathrm{Bin}(n,p)=j)$, $D_j=|j-np|$. Then $N_j=qM_j+pM_{j-1}$ and $npq\Delta=D_jN_j$. If \eqref{mass} is positive then $D_j\ge c'_H n |u|p q$. To see this, note that positivity of \eqref{mass} means $C_Hpq\Delta>c_H|u|\min(M_j,M_{j-1})$. If the smaller mass is at least half the larger, then $N_j\le\max(M_j,M_{j-1})\le2\min(M_j,M_{j-1})$, and multiplying by $n$ gives $D_jN_j=npq\Delta>(c_H/2C_H)\,n|u|N_j$, so $D_j\ge c'_H n|u|\ge c'_Hn|u|pq$. Otherwise $\Delta\ge\max(M_j,M_{j-1})/2\ge N_j/2$, so $D_jN_j=npq\Delta\ge npqN_j/2$ and $D_j\ge npq/2$. Since the admissible $|u|$ is at most $h/b\le C_H$, this is again at least $c'_Hn|u|pq$.
+
+Uniformly in $p,j$, $D_jN_j\le C\exp(-cD_j^2/n)$. For $D_j\ge4$, at least $\lfloor D_j/2\rfloor$ atoms between $j$ and its midpoint with $np$ have mass at least $N_j$ by unimodality, and Hoeffding's inequality bounds their sum. Smaller distances are immediate. The positive part of the outward derivative is thus bounded by $C_H\exp(-c_H n u^2 p^2 q^2)$. Its integral over $t$ is $O_H(h/\sqrt n)$. In the variable $t/h$ the product $|u|pq$ is bounded below by a constant times the distance to the nearest of $0,t_*/h,1$, three uniformly separated points. Integrate from $t_*$, use continuity at the endpoints and remove the jitter. Equation~\eqref{bell} proves the claim.
+\end{proof}
+
+\subsection{Coordinates and comparison functions}
+Use $y=(x-n\mu)/b$, $z=y/\sqrt n$, $B=b\sqrt n$ and let $D$ denote differentiation in $y$. Define
+\[
+ f_b(y)=f(by),\quad Y_u=(L_{t_*+bu}-\mu)/b,\quad
+ R_u F(y)=\E F(y-Y_u),\quad P F(y)=\E F(y-Z).
+\]
+In this moving coordinate, the two recursions under study are $V_{n+1}=S V_n$ (so in the adaptive case $V_n(y)=A_n(n\mu+by)$) with $V_0=f_b$ and either $S=\sup_u R_u$ or $S=R_0$. Use $\Gamma=\gamma$ or $\Gamma=0$, respectively. Write
+\[
+ G_n=P^n f_b,\quad g_n(y)=n^{-1/2}\ph(z),\quad
+ \cL=D^2-bD,\qquad \cL G_n=b g_n .
+\]
+Let $\kappa_3=\E Y_0^3=O_H(b)$ and $\kappa_4=\E Y_0^4-3=O_H(1)$.
+The variables $Y_u$ and the allowed $u$ are uniformly bounded, and an interval about zero is always allowed. Put
+\[
+ A(u)=-\E Y_u/b=(e^{bu}-1-bu)/b^2
+       =u^2/2+O_H(b|u|^3)\asymp_H u^2.
+\]
+Hereafter constants may depend on $H$. The change of variable in \eqref{kernel} gives
+\begin{equation}\label{green}
+ (R_u-R_0)F(y)=b^{-2}\int_{t_*}^{t_*+bu}\int_0^h
+ K_t(r)\,\cL F\left(y+\frac{\mu-t+r}{b}\right)\D r\,\D t .
+\end{equation}
+The signed measure on translations has bounded support and total variation $O(|u|)$. Its mass is $-A(u)$ and its first moment is $-du+O(u^2)$. Indeed $\int_0^h rK_{t_*}(r)\D r=1-h/(e^h-1)-h/2=-v'(t_*)/2$ and $\int K_{t_*}=0$. The error bound follows by differentiating the inner integral in the rescaled variable $(t-t_*)/b$, using $b\asymp h$.
+
+Define
+\begin{equation}\label{base}
+ H_n=G_n-\frac{n\kappa_3}{6}D^3 G_n
+       +\frac{n\kappa_4}{24}D^4G_n
+       + b\Gamma g_n(\log n+z^2-1).
+\end{equation}
+The fourth derivative term keeps the remainder uniform even when $B$ is small. The polynomial $z^2-1$ will cancel the nonconstant part of the local gain. To control accumulated errors set
+\begin{align}
+ W(z)&=(1+z^2)^{-1},\quad r_n=\min\{(1+B)^K,n^{1/8}\},
+ &E_n&=b n^{-3/4} r_n W(z),\notag\\
+ U_n^\pm&=H_n\pm b(1-n^{-1/16})g_n,
+ &H_n^\pm&=U_n^\pm\pm E_n .\label{bars}
+\end{align}
+Choose a sufficiently large integer $K=K(H)$ below. All these corrections except the logarithm are $O(bn^{-1/2}W(z))$.
+
+\begin{lem}[One fixed step]\label{baselem}
+Uniformly in $y$, for $n$ sufficiently large,
+\begin{align}
+ R_0 H_n-H_{n+1}
+    &=-b\Gamma g_n z^2/n+O(b n^{-2}W(z)\log n),\label{resid}\\
+ E_{n+1}-R_0 E_n
+    &=\frac{E_n}{n}
+       \left\{-\frac34-\frac{zW'+W''}{2W}
+       +n\frac{r_{n+1}-r_n}{r_n}+O_K(n^{-1/2})\right\} .\label{Eres}
+\end{align}
+There exists $c>0$ such that for all large $n$,
+\begin{equation}\label{slack}
+ E_{n+1}-R_0 E_n
+ +\frac{b}{32}n^{-1-1/16}g_{n+1}
+ \ \ge\ \frac{E_n}{n}
+ \left\{c+n\frac{r_{n+1}-r_n}{r_n}\right\}.
+\end{equation}
+\end{lem}
+\begin{proof}
+For each fixed $j\ge3$,
+\begin{equation}\label{DG}
+ |D^j G_n|\le C_j n^{-j/2}\min(1,B)W(z).
+\end{equation}
+For $B\ge1$ differentiate $G_n'=-\int_0^\infty b e^{-bt}g_n(y+t)\,\D t$ and use $W(z+s)\le 2(1+s^2)W(z)$. For $B\le1$, iterate $G_n''=bG_n'+b g_n$. The potentially long left tail in $b^{j-1}G_n'$ is controlled by $B^{j-1}e^{Bz+B^2/2}\bx(z+B)\le C_j W(z)$, since $j-1\ge2$. The other terms are Gaussian derivatives. This proves the claimed size of the corrections in \eqref{base}.
+
+Taylor expansion around $y$, with the same weight bound under translations, gives
+\[
+ (R_0-P)G_n=-\kappa_3 D^3G_n/6+\kappa_4 D^4G_n/24+O(bn^{-2}W).
+\]
+In \eqref{base} the displayed derivatives cancel against the change of the factor $n$ because $P G_n=G_{n+1}$. More explicitly, replacing $D^jG_n$ in this last display by $D^jG_{n+1}$ costs
+$O((|\kappa_3|n^{-5/2}+n^{-3})\min(1,B)W)$ using $P-I$ to second order. Applying $R_0-P$ to the two cumulant corrections costs at most
+\[
+ C n\big(b^2 n^{-3}+ b n^{-7/2}+n^{-4}\big)\min(1,B)W
+ \le C b n^{-2}W
+\]
+by another Taylor expansion through order four. For the last term of \eqref{base}, $Pg_n=g_{n+1}$ and
+$P[g_n(z^2-1)]=\frac n{n+1}g_{n+1}(y^2/(n+1)-1)$ by twice differentiating. Thus its time increment relative to $P$ is $b\Gamma g_n z^2/n+O(bn^{-5/2}W)$, and replacing $P$ by $R_0$ there costs $O(bn^{-2}W\log n)$. This proves \eqref{resid}.
+
+For \eqref{Eres} expand $W(y/\sqrt{n+1})$ in time and $W((y-Y_0)/\sqrt n)$ in space, noting that $r_{n+1}/r_n=1+O_K(1/n)$ and $(1+|z|)^j |W^{(j)}|\le C_j W$. The first two terms in braces tend to $1/4$ as $|z|\to\infty$. Outside a fixed interval they exceed $1/8$. On the fixed interval $E_n/n=O(b n^{-13/8})=o(bn^{-1-1/16}g_{n+1})$. This proves \eqref{slack}.
+\end{proof}
+
+\subsection{Optimisation and the two tails}
+We give the error estimates because taking the supremum before controlling the tails could change the logarithmic coefficient. Below $L_n$ denotes a fixed power of $1+\log n$ whose exponent may increase in successive bounds. All little-oh estimates are uniform in the indicated regions.
+
+\begin{lem}[Comparison]\label{compare}
+With $K$ sufficiently large there is $N_0(H)$ such that for every $n\ge N_0$
+\[
+ S H_n^-\ge H_{n+1}^-,\qquad
+ S H_n^+\le H_{n+1}^+\quad\text{wherever }H_{n+1}^+<1 .
+\]
+\end{lem}
+\begin{proof}
+By \eqref{resid}--\eqref{slack}, the two inequalities for $R_0$ have opposite margins around the common residual $-b\Gamma g_n z^2/n$. Each margin is at least
+\begin{equation}\label{allow}
+ (c/2+\lambda_n)E_n/n,\qquad
+ \lambda_n=n(r_{n+1}-r_n)/r_n\ge0.
+\end{equation}
+Indeed the increment of $1-n^{-1/16}$ exceeds $n^{-1-1/16}/32$ for large $n$, while $(R_0-P)g_n=O(n^{-2} W)$ and $bn^{-2}W\log n=o(E_n/n)$. This proves the fixed-action case.
+
+For the adaptive case apply \eqref{green} to $U_n^\pm$. On $|z|\le\log n$,
+\[
+ \frac{(R_u-R_0)U_n^\pm}{b g_n}
+ =-A(u)+d u z/\sqrt n
+      +O\big(L_n(u^2/\sqrt n+|u|/n)\big).                 \tag{*}
+\]
+To see the remainders, $\cL U_n^\pm/(b g_n)=1+O(L_n/\sqrt n)$ from \eqref{base}, since $\cL$ commutes with $D$. The corresponding first and second derivatives of $\cL U_n^\pm$, divided by $b g_n$, are $-z/\sqrt n+O(L_n/n)$ and $O(L_n/n)$. These estimates persist under bounded translations in the Taylor remainder. Use the mass and first moment of \eqref{green}. For $|z|>\log n$, the change in $U_n^\pm$ is $o(E_n/n)$ for all $u$ since $\cL U_n^\pm$ consists only of Gaussian derivatives with polynomial coefficients and a factor $b$.
+
+Ignoring $E_n$ for the moment, the maximum in (*) is
+$\gamma z^2/n+O(L_n/n^{3/2})$. Indeed $A(u)\ge c_0u^2$ confines any maximiser to $|u|=O(L_n/\sqrt n)$ by comparison with $u=0$. Complete the square using $A(u)=u^2/2+O(|u|^3)$. The action $u=d z/\sqrt n$ already gives this value within the stated error. This is where $\gamma=d^2/2$ enters.
+
+For the tail term, Taylor expansion and $\E Y_u^2=1+O(u^2+b|u|)$ give
+\begin{equation}\label{tailchange}
+ \frac{(R_u-R_0)E_n}{E_n}
+ =\frac{b A(u)}{\sqrt n}\frac{W'}{W}
+ +O\!\left(\frac{u^2+b|u|}{n(1+z^2)}+n^{-3/2}\right).
+\end{equation}
+The second moment estimate follows by differentiating $v(t_*+bu)/b^2$ twice and using $v'(t_*)/b=O(b)$. For the lower comparison choose $u=d z/\sqrt n$ on the central region and zero outside. Then \eqref{tailchange} is $o(1/n)$ and the error $b g_n O(L_n/n^{3/2})$ is $o(E_n/n)$. The margin \eqref{allow} suffices.
+
+For the upper comparison fix a large constant $Z_0$. On $|z|\le Z_0$ the first term of \eqref{tailchange}, in units of $b g_n$, is $O(A(u)n^{-5/8})$ since $E_n/(b g_n)=O(n^{-1/8})$. The rest of \eqref{tailchange} contributes $O((u^2+|u|)/n+n^{-3/2})$ in those units. Thus (*) still gives the required maximum with error $o(E_n/n)$ in the original units. For $|z|> Z_0$ the remainder in \eqref{tailchange} uses at most $c E_n/(8n)$ by increasing $Z_0$. On the right $W'\le0$ and no further cost arises.
+
+On the left write $w=-z>Z_0$. Only points with $H_{n+1}^+<1$ require checking.
+\begin{enumerate}[leftmargin=1.8em,label=(\roman*)]
+\item If $B\le2w$ and $r_{n+1}$ is uncapped, $r_n\le(1+B)^K$ gives $\lambda_n\ge K B/(3(1+B))$. The positive drift in \eqref{tailchange} in units of $E_n/n$ is at most $2(\sup A)B/w$. Choose $K>24(1+\sup A)$, sufficient since $(1+B)/w\le3$. If $r_{n+1}$ is capped then $B\gtrsim_K n^{1/(8K)}$, that is $b\gtrsim_K n^{-1/2+1/(8K)}$, so $b$ cannot be arbitrarily small relative to $n$ here, and $w\ge B/2$. This point is inactive. In fact $1-G_{n+1}$ and its derivative corrections decay faster than any power of $n$ times $W(z)$ here, while $E_{n+1}$ does not. For clarity, with $w'=w\sqrt{n/(n+1)}$, $B'=b\sqrt{n+1}$, split the normal integral at $-w'/2$. The bound for $1-G_{n+1}$ is $\bx(w'/2)+e^{-B'w'/2}$. The same exponential bounds up to polynomial factors follow for the derivatives from $G'_{n+1}$ and $\cL G_{n+1}=b g_{n+1}$.
+\item If $B>2w$, then $1-G_{n+1}\le C\ph(w')/w$ by the normal tail bound, using $\ph(w')\bx(B'-w')/\ph(B'-w')$ for the exponential term. For $j=3,4$ the derivatives satisfy $|D^j G_{n+1}|\le C n^{-j/2}(1+w)^{j-1}\ph(w')$. This follows from the exponential integral for $G'_{n+1}$, since $B'-w'\ge B'/2$. Thus points with $w>\log n$ are again inactive. For $w\le\log n$, $\ph(w')\le2\ph(w)$ and all corrections in $U_{n+1}^+$ are $o(\ph(w)/w)$. Activity implies $E_n\le C \ph(w)/w$. Explicitly, $H_{n+1}^+<1$ means
+\[
+ E_{n+1}<1-G_{n+1}-(U_{n+1}^+-G_{n+1})\le C\ph(w)/w+o(\ph(w)/w),
+\]
+and $E_{n+1}/E_n=1+O_K(1/n)$.
+The drift in \eqref{tailchange} now adds at most $\theta A(u)$ to (*), where
+\[
+ 0\le\theta=\frac{2w E_n}{(1+w^2)\ph(w)}\le C/w^2\le1/2.
+\]
+The maximiser of this upper quadratic estimate still has $|u|\le C(1+w)/\sqrt n$ by coercivity in (*). Relative to the remaining margin, the extra contribution is at most
+\[
+ \frac{C b g_n \theta(1+w)^2/n}{E_n/n}
+ =\frac{C b\ph(w)}{\sqrt n}\,
+     \frac{2w(1+w)^2}{(1+w^2)\ph(w)}
+ \le \frac{C' b(1+w)}{\sqrt n}=o(1).
+\]
+The last estimate uses $w\le\log n$. Thus this part of the left tail preserves the leading coefficient.
+\end{enumerate}
+In these arguments (*) is used only inside $|z|\le\log n$. Outside, the term $b\gamma g_n z^2/n$ itself is $o(E_n/n)$. The bounds fit within \eqref{allow} on both tails, proving the lemma.
+\end{proof}
+
+\subsection{Starting the comparison uniformly}
+\begin{proof}[Completion of Theorem~\ref{main}]
+The operator $S$ preserves order and commutes with translations, and $0\le V_n\le1$. Thus the conditional upper comparison in Lemma~\ref{compare} suffices. We show explicitly how to start the induction. The issue is that $f_b$ approaches zero on bounded intervals as $b\downarrow0$.
+
+\paragraph{Small $b$.}
+Choose a large fixed $N\ge N_0$ and set $D_0=Nb/2$. There exist a fixed $M$ and $b_0>0$ such that for $b\le b_0$ and every $y$,
+\begin{equation}\label{start}
+ H_N^+(y)\ge f_b(y+D_0),\qquad
+ H_N^-(y)\le R_0^M f_b(y+D_0-M\mu/b).
+\end{equation}
+For the first inequality, Jensen gives $G_N(y)\ge f_b(y+D_0)$ since $\E e^{b(y-\sqrt N Z)}=e^{b(y+D_0)}$. Also $R_0^M f_b(y+D_0-M\mu/b)\ge f_b(y+D_0)$ because $\E e^{-bY_0}=e^\mu$.
+
+On $|z|=|y|/\sqrt N\ge\log N$ and $b\sqrt N\le1$, the Jensen excess divided by $b$ is at most $C\sqrt N\ph(z)$. On the right bound the positive payoff by $b\sqrt N(Z-z)_+$. On the left the excess is bounded by $b\sqrt N\,\E[(z-Z)_+\exp\{b\sqrt N(z-Z)\}]$, integrating only over $Z<z$. This gives the claim by Gaussian integration. For the derivative terms in $H_N$ use, for $j\ge2$,
+\[
+ D^jG_N=b^{j-1}G_N'+\sum_{\ell=0}^{j-2} b^{j-1-\ell} D^\ell g_N .
+\]
+After division by $b$ all contributions from $G_N'$ in \eqref{base} are $O_N(b^3 e^{b y+Nb^2/2}\bx(z+b\sqrt N))=o_{b\to0}(W(z))$ uniformly. The remaining terms divided by $b$ are bounded by a fixed polynomial in $N,1+|z|$ times $\ph(z)$. Choose $N$ large and then $b$ small. Outside $|z|\le\log N$ these errors and the Jensen excess are dominated by $E_N/b\ge N^{-3/4}W(z)$. This proves both comparisons there.
+
+On $|z|\le\log N$ let $b\downarrow0$ with $N$ fixed. The Jensen excess divided by $b$ tends uniformly to
+$\sqrt N\E (Z-|z|)_+\ge c\sqrt N\ph(z)/(1+z^2)$, by integration over a subinterval of length comparable to $(1+|z|)^{-1}$ just above $|z|$. The limiting corrections in $U_N^+/b-G_N/b$ are bounded by $C N^{-1/2}(1+\log N+z^2)\ph(z)$ by the displayed derivative identity. Hence the upper comparison holds with strict slack for $N$ large. For the lower one the right side of \eqref{start} divided by $b$ tends to $\E(S_M-y)_+$ for a symmetric unit-step random walk $S_M$. Its infimum over this compact interval tends to infinity with $M$ by the central limit theorem. Choose $M$ and then $b_0$ small enough. This proves \eqref{start}.
+
+After iteration $V_n(y)$ lies below $H_{n+N}^+(y-D_0)$ and above $H_{n+N-M}^-(y-D_0+M\mu/b)$ for $n\ge M$. We verify the weighted error when removing these shifts. In either expression the time change $s$ is bounded and the spatial change is $-s b/2+O_{N,M}(b^3)$ by \eqref{small}. Along the exact shift, $\partial_s G_{n+s}(y-sb/2)=b g_{n+s}(y-sb/2)/2$ by the heat equation. The residual spatial shift costs $O(b W(z)/\sqrt n)$ since
+\[
+ |G_n'(y)|\le C n^{-1/2}(1+B^{-2})W(z)
+\]
+by the exponential integral and $b^2(1+B^{-2})=O_H(1)$. Fixed time shifts and bounded spatial shifts change $b g_n\log n$ by $O(b n^{-1} W(z)\log n)$. The remaining terms already satisfy the required weight estimate.
+
+\paragraph{Ranges bounded away from zero.}
+For $b\ge b_0$ take a possibly larger fixed $N$. Uniformly, $H_N^+>0$, $H_N^-<1$, with $H_N^+>1$ far to the left and $H_N^-<0$ far to the right. Indeed for $|z|\le\log N$, $G_N$ differs from $\bx(z)$ by at most $C\ph(z)/(b_0\sqrt N)$, and the other Gaussian corrections are $O_{b_0}(N^{-1/2}(1+\log N)^C\ph(z))$ by the derivative integral. Both normal tails are at least $c\ph(z)/(1+|z|)$. Beyond this region $E_N$ dominates the relevant tail and corrections, by the left-tail estimates above and the Gaussian right tail. Thus for a large fixed $D_1$, $H_N^+(y)\ge f_b(y+D_1)$ and $H_N^-(y)\le f_b(y-D_1)$ for all $y$. For the latter inequality on the left, $1-H_N^-$ is bounded below by a positive constant times $W(z)$ on the half-line where $H_N^-\ge0$, whereas $e^{b(y-D_1)}$ decays exponentially. Compactness makes the choice uniform. Iterating and removing these bounded shifts gives the same estimates since $b$ is bounded below.
+
+Finally, finitely many small $n$ cause no problem. In the original $x$ coordinate every profile equals $f(x)$ outside $[-nh,nh]$ and differs from $f$ by at most $nh$ inside. For fixed $n$ the Jensen excess $G_n(y)-f(by+nb^2/2)$ is bounded by $C_{n,H} B\ph(z)$. On the left integrate as before using $\int_0^\infty t\exp((B+z)t-t^2/2)\D t\le C_{n,H}$ for $z<0$. Replacing $nb^2/2$ by $n\mu$ costs at most $C_{n,H} b^4 e^{Bz}$ for $z<0$ and zero for $z\ge0$, hence $O_{n,H}(b^2W(z))$ by \eqref{small}. This proves \eqref{A} and \eqref{fixed}, and Lemma~\ref{jitter} supplies \eqref{B}.
+\end{proof}
+\section{The cost of composing sharp block profiles}\label{sec:block}
+Privacy-loss-distribution accountants store, for each mechanism or block of mechanisms, a single distribution whose profile dominates the block, and then convolve. This section asks what that costs when the stored distribution is the sharp worst case for a block of $k$ calls.
+
+
+A mechanism can be worst at one threshold without being worst at another. The pointwise supremum therefore need not describe any one allowable transcript. We determine what it costs to use that supremum repeatedly.
+
+\subsection{A representing distribution}
+For a block of $k$ calls let $X_k$ denote the random loss representing $A_k$ in the sense that
+\[
+ A_k(x)=\E f(x-X_k).
+\]
+Such a distribution is unique. Indeed $F(y)=A_k(\log y)$ is decreasing and convex in $y>0$, as a supremum of expectations of convex functions. It equals $1-y$ up to $e^{-kh}$ and zero from $e^{kh}$ onwards. Its distributional second derivative $\nu$ has mass and first moment one, and $F(y)=\int(s-y)_+\nu(\D s)$. Take $e^{X_k}$ to have law $s\,\nu(\D s)$, so that $\E e^{-X_k}=1$. Equivalently the law of $X_k$ is $A_k''-A_k'$ in the log coordinate. This is the tight dominating pair construction in privacy accounting \cite{zhu}. In particular $|X_k|\le kh$.
+
+Let $n=mk$ and $C_{m,k}(x)=\E f(x-X_k^{(1)}-\cdots-X_k^{(m)})$ with independent copies. Use the same inverse convention $\eps_{C_{m,k}}(\delta)=\inf\{x\ge0:C_{m,k}(x)\le\delta\}$. Then $C_{m,k}\ge A_n$. To see this, replace the last $k$ calls given every earlier history by their pointwise upper bound. With independent representing losses for the remaining blocks, the preceding block's payoff is an average of translates of $f$. Move its supremum inside that average and repeat. The step can lose accuracy even with exact block profiles. We treat a public, fixed number of calls and block boundaries.
+
+Put $\Delta_k=\E X_k-k\mu$. Then
+\begin{equation}\label{mean}
+ \Delta_k>0,\qquad \Delta_k=a\log k+O_H(b^2).
+\end{equation}
+For any integrable $X$, $\int_\R [\E f(x-X)-f(x)]\D x=\E X$ by translation and Fubini. Apply \eqref{A} and integrate using $W\in L^1$. For strictness, $A_k$ dominates the profile of the constant action $t_*$, and is strictly larger for $kt_*<x<kh$ by taking all actions in $(x/k,h)$. At $k=1$ the representing law has density $e^{s/2}/(4\sinh(h/2))$ on $[-h,h]$ \cite[Theorem 3.1]{ganev}. Its mean is $h\coth(h/2)-2=h^2/6+O(h^4)$, so $\Delta_1=h^2/24+O(h^4)$. Ganev et al.\ already discuss the looseness of convolution relative to predetermined composition. Here the comparator is the worst adaptive transcript.
+
+This mean explains a practical observation in Section~\ref{sec:acc}. Every single mechanism of range $h$ has expected loss at most $\mu=h^2/8+O(h^4)$ \cite{full}, and the zero-concentrated parameter $h^2/8$ of the class \cite{cesar,hm} has the same leading term. The sharp one-call profile is the pointwise supremum over mechanisms, and its representing law has the larger mean $h^2/6$. Composing $n$ copies therefore drifts by about $nh^2/24$ more than any real transcript can, and for large $n$ it is beaten even by concentrated-privacy accounting, which keeps the correct mean.
+
+\begin{thm}[Block approximation]\label{block}
+Uniformly for $0<h\le H$, $n=mk$, $k\ge2$ and $x\in\R$,
+\begin{equation}\label{blockG}
+ C_{m,k}(x)=\G(n\mu+ma\log k,nb^2+2ma\log k;x)
+              +O_H(mb/\sqrt n).
+\end{equation}
+For fixed $h>0$ and fixed $\delta\in(0,1)$,
+\begin{equation}\label{blockbudget}
+ \eps_{C_{m,k}}(\delta)-\eps_{A_n}(\delta)
+   =a(m\log k-\log n)+O_{h,\delta}(m)
+\end{equation}
+uniformly over divisors $k$ of $n$. For bounded $k$, the more informative leading term is $m\Delta_k+O_{h,k,\delta}(\sqrt n)$.
+\end{thm}
+\begin{proof}
+Along the path $(M+s,V+2s)$, the derivative of $\G$ in $s$ is the density at $x$ of $\cN(M+s,V+2s)$, since $f''-f'$ is unit point mass. Start from $(k\mu,kb^2)$ and integrate to $s=a\log k$. With $z=(x-k\mu)/(b\sqrt k)$, \eqref{A} gives
+\begin{equation}\label{oneblock}
+ \left|A_k(x)-\G(k\mu+a\log k,kb^2+2a\log k;x)\right|
+ \le C_H b k^{-1/2} W(z).
+\end{equation}
+Indeed the standardised change in location is $O_H(b\log k/\sqrt k)$ and the relative change in variance is $O_H((\log k)/k)$. The derivatives of the standard normal density with respect to bounded shifts and scales bounded away from zero are bounded by a multiple of $W$. The error after integrating is at most $C_H b k^{-1/2}W(z)\log k\,(b\log k/\sqrt k+(\log k)/k)$.
+
+We record a uniform spread estimate. For all sufficiently large $k$, the law of $(X_k-k\mu)/(b\sqrt k)$ assigns probability at least $c>0$ to each of $[-2,-1]$ and $[1,2]$. In fact these laws converge weakly to the standard normal uniformly for $0<h\le H$. Write $s=b\sqrt k$. For $s\to\infty$, \eqref{A} gives convergence of the survival functions of $(X_k-k\mu-E)/s$ for an independent unit exponential $E$, since $f(x-X)=\Pr(X-E>x\mid X)$. For bounded $s$, test against any smooth compactly supported function $\psi$ of $z$. By $A_k''-A_k'$ and integration by parts, the expectation under the standardised law is
+\[
+ \int A_k(k\mu+s z)\left(\psi''(z)/s+\psi'(z)\right)\D z .
+\]
+The same formula with $\G(k\mu,s^2;\cdot)$ gives the standard normal integral. Their difference is $O_\psi((1+s)\log k/k)$ by \eqref{A}. This proves the assertion even for $s\to0$, by subsequences. The normal law used in \eqref{oneblock} has the same spread property. For the finitely many small $k$ we can instead deduce \eqref{blockG} directly. For $b\sqrt m\ge1$ the bound is trivial up to a constant. Otherwise each of the two sums differs in mean absolute value from zero by $O_{H,k}(b\sqrt m)$ using $|X_k|\le kh$, \eqref{mean} and independence. Use the Lipschitz property of $f$ and absorb the bounded $\sqrt k$ in the constant.
+
+Return to large $k$. If $\chi$ is the characteristic function of either standardised variable, the identity for independent copies $1-|\chi(t)|^2=\E[1-\cos(t(Y-Y'))]$ now gives $|\chi(t)|\le e^{-c_1t^2}$ on $|t|\le c_2$. A sum of $m-1$ independent such variables, with either type at each position, has mass at most $C/\sqrt m$ in any unit interval. Majorise the interval about its midpoint by a constant times $(\sin(\eta u)/(\eta u))^2$ with $2\eta<c_2$ and $\eta<1$. Its Fourier transform is triangular, supported on $[-2\eta,2\eta]$. Integrating the product bound proves the assertion, also trivially true for $m=1$. Consequently any translate of $W$ has expectation $O(1/\sqrt m)$ under this sum, by summing over unit intervals; this uses $\sum_{j\in\mathbb Z}\sup_{[j,j+1]}W<\infty$, which holds for $W=(1+z^2)^{-1}$. Replace one block at a time in $C_{m,k}$ by the normal variable of \eqref{oneblock}. Conditional on all other blocks the error is bounded by \eqref{oneblock}, so the total error is $O_H(m b/\sqrt n)$.
+
+For fixed $h$ this gives \eqref{blockbudget} immediately if $m\le c_{h,\delta}\sqrt n$ with $c_{h,\delta}$ small. Inverting on a fixed central interval costs $O_{h,\delta}(\sqrt n)$ times the profile error, and the change in standard deviation is at most $C_h m\log k/\sqrt n=O_h(m)$. Use Corollary~\ref{inverse} for $A_n$. For larger $m$ we give the moment details to avoid using a vacuous profile bound. Uniformly in $k$, for fixed $h$,
+\begin{equation}\label{moments}
+ \Var X_k=kb^2+O_h(\sqrt k\log(2k)),\qquad
+ \E|X_k-\E X_k|^3=O_h(k^{3/2}).
+\end{equation}
+Indeed \eqref{oneblock} compares the survival function of $X_k-E$ with that of the shifted normal minus $E$. Integrate the difference in standardised coordinates about the shifted normal centre. On $|z|\le C_h\sqrt k$ the error in the second moment is at most $O_h(k^{-1/2}\int_0^{C_h\sqrt k}(1+z)W(z)\D z)=O_h((1+\log k)/\sqrt k)$. The third absolute moment in standardised units is bounded since $k^{-1/2}\int_0^{C_h\sqrt k}(1+z^2)W(z)\D z=O_h(1)$. Outside this interval take $C_h$ large and use $|X_k|\le kh$ and the exponential and Gaussian tails.
+
+Independence gives $\Var(X_k-E)=\Var X_k+1$. The third absolute moment bound transfers to $X_k$ by the triangle inequality in $L^3$. The mean discrepancy from the shifted centre is bounded by \eqref{mean}. This proves \eqref{moments}.
+
+Consequently the Berry--Esseen bound for $m$ independent identically distributed blocks is $O_h(m^{-1/2})$ since $\Var X_k\asymp_h k$: for large $k$ by \eqref{moments}, and for each of the finitely many small $k$ because $X_k$ is not deterministic (a constant with $\E e^{-X_k}=1$ would be zero, contradicting $\E X_k>0$). Smoothing by $E$ adds $O_h(n^{-1/2})$ to the normal approximation by the bounded normal density. Thus the budget is $m\E X_k+\sqrt{m\Var X_k}\,z_\delta+O_{h,\delta}(\sqrt k)$. The standard deviation differs from $b\sqrt n$ by $O_h(\sqrt m\log(2k))$, and both this error and $\sqrt k$ are $O_{h,\delta}(m)$ in this regime. Equations \eqref{mean} and \eqref{inverseEq} finish the proof, including the bounded-$k$ refinement.
+\end{proof}
+
+\subsection{When does grouping preserve the profile?}
+\begin{cor}\label{critical}
+Fix $h>0$ and suppose $n=mk\to\infty$ with $k\to\infty$. If
+$\ell_n=m\log k/\sqrt n\to\ell\in[0,\infty]$, then
+\[
+ \sup_{x\ge0}\{C_{m,k}(x)-A_n(x)\}
+ \longrightarrow 2\Phi\!\left(\frac{a\ell}{2b}\right)-1 .
+\]
+For bounded $k$ the limit is one. Thus the profile error vanishes precisely when $k/(\sqrt n\log n)\to\infty$. Even two equal blocks incur an additional $a\log n+O_{h,\delta}(1)$ in the budget at fixed $\delta$.
+\end{cor}
+\begin{proof}
+For finite $\ell$ the remainder in \eqref{blockG} vanishes. In coordinates centred at $n\mu$ with scale $b\sqrt n$, the two Gaussian comparisons tend uniformly to normal survival functions of unit variance with centres $a\ell/b$ and zero. Smoothing by an independent unit exponential costs $O(1/\sqrt n)$. The greatest difference occurs midway, an admissible threshold for large $n$. For infinite $\ell$ the difference of the means divided by $\sqrt n$ diverges by \eqref{mean}, and \eqref{moments} gives block-sum variance $O_h(n)$. At the midpoint the block profile tends to one by Chebyshev's inequality and the adaptive profile to zero by \eqref{A}. The same argument works for bounded $k$ by strict positivity of $\Delta_k$. The condition follows by subsequences since $\sqrt n\log k/k\to0$ with $k\to\infty$ requires $k\ge\sqrt n$ eventually. The budget statement follows from \eqref{blockbudget}.
+\end{proof}
+
+\begin{cor}[Decreasing range]\label{smblock}
+Let $h=2\beta/\sqrt n$ with $\beta>0$ fixed. Uniformly in $x$, as $k\to\infty$,
+\begin{equation}\label{grouped}
+ C_{m,k}(x)-A_n(x)=\frac{\beta}{18}\ph(x/\beta-\beta/2)
+ \left(\frac{\log k}{k}-\frac{\log n}{n}\right)+O_\beta(1/k).
+\end{equation}
+For each fixed $k$, $C_{m,k}$ tends uniformly to $F_{\beta\sqrt{q_k}}$ where $q_k>1$, $q_1=4/3$, and
+$q_k=1+(1/9)(\log k)/k+O(1/k)$ as $k\to\infty$. In particular any diverging block length suffices for vanishing profile error in this regime.
+\end{cor}
+\begin{proof}
+Apply the path derivative used in \eqref{oneblock} to \eqref{blockG}. The variance is bounded away from zero, $ma\log k=\beta^2(\log k)/(18k)+O_\beta((\log k)/(kn))$, and the second-order error is $O_\beta((\log k)^2/k^2)$. Use \eqref{small} and subtract \eqref{A}.
+
+For fixed $k$, $X_k/h$ converges to a compactly supported variable $U_k$. Indeed $A_k(hx)/h$ tends locally uniformly by \eqref{binary}--\eqref{bell} to the optimal call function $\sup\E(S-x)_+$ for $k$ steps $t/h-I$ with $\Pr(I=1)=t/h$. The probabilities converge uniformly in $t/h\in[0,1]$ and induction applies to bounded argument intervals enlarged by one at each step. Since $|X_k/h|\le k$, every subsequential limit has that call function, which determines its law. Its mean is zero. The limiting call function dominates that of $k$ symmetric steps of size $1/2$, strictly for $k/2<x<k$ by a constant action close to one. Integrating the difference over $[-k,k]$ yields half the difference of second moments. Thus $q_k=4\E U_k^2/k>1$.
+
+Since $\E e^{-X_k}=1$, $\E X_k=\E X_k^2/2+O_k(h^3)$. The independent block sum tends to $\cN(\beta^2 q_k/2,\beta^2 q_k)$ by the bounded triangular-array central limit theorem. Smoothing gives uniform convergence to the asserted profile. The one-call density gives a uniform limit on $[-1,1]$, so $q_1=4/3$. Indeed $\lim_{h\downarrow0}\Delta_k/h^2=k(q_k-1)/8$. Divide \eqref{mean} by $h^2$ and let $h\downarrow0$ at each $k$ to obtain the expansion for $q_k$ with an absolute error constant by taking $H=1$.
+\end{proof}
+
+The two corollaries concern the cost of compressing an entire block to its pointwise worst profile. They do not preclude sharper accounting when the analyst knows which mechanisms or neighbouring inputs can occur together.
+
+\subsection{A check through martingales with bounded increments}
+There is a direct probabilistic interpretation of the correction. Consider real martingales $S$ starting at zero whose increments, conditionally on the past, lie in a predictable interval of length one. Define $c_k(x)=\sup\E(S_k-x)_+$. Convexity allows every increment to be replaced by endpoints, since the continuation payoff is convex as a supremum of convex functions of the current sum. The limiting recursion just used is therefore
+\[
+ c_0(x)=(-x)_+,\qquad
+ c_{j+1}(x)=\max_{0\le r\le1}\{(1-r)c_j(x-r)+r c_j(x+1-r)\}.
+\]
+In particular $c_k$ is the call function of $U_k$. Dividing \eqref{A} at $hx$ by $h$ and sending $h$ to zero for each $k$ gives
+\begin{equation}\label{call}
+ c_k(x)=\E(\sqrt k Z/2-x)_+
+       +\frac{\log k}{36\sqrt k}\ph(2x/\sqrt k)
+       +O\!\left(k^{-1/2} W(2x/\sqrt k)\right).
+\end{equation}
+The constant is absolute by taking $H=1$. Gaussian dominated convergence applies to the payoff limit. Reflection gives $c_k(-x)=x+c_k(x)$ and hence $q_k=(16/k)\int_0^k c_k(x)\,\D x$. Each martingale in this class has variance at most $k/4$ by conditional orthogonality. The larger variance of $U_k$ quantifies exactly how much is lost by taking the supremum separately for each strike before integrating.
+
+For an exact check, $c_1(x)=(1-x)^2/4$ on $[-1,1]$. For $0\le x\le 2$, on $r\ge x$ the derivative of the second-stage objective is $(1-2r)/4$. On $r\le x$ the objective is $(1-r)(1-x+r)_+^2/4$. Comparing gives
+\[
+ c_2(x)=
+ \begin{cases}
+ (5/4-2x+x^2)/4,&0\le x\le 1/2,\\
+ (2-x)^3/27,&1/2\le x\le2.
+ \end{cases}
+ \qquad q_2=8(5/48+3/64)=29/24.
+\]
+An independent integer calculation of this limiting recursion gives
+\[
+\begin{array}{c|rrrr}
+ k& 4&16&64&1024\\\hline
+ \text{lower bound on }q_k&1.122286&1.039751&1.012302&1.001068\\
+ \text{upper bound on }q_k&1.122287&1.039753&1.012305&1.001077
+\end{array}
+\]
+The evidence package gives the integer error bounds and all powers of two through 1,024. These computations check the normalisations of the limiting problem independently of exponentials. The coefficient of the logarithm follows from the proof.
+\section{Finite budgets with certified error bounds}\label{sec:finite}
+
+We want both a valid guarantee and a way of ruling out a smaller budget. The supremum in \eqref{bell} ranges over a continuum at every node. Changing coordinates makes it possible to bound all these choices using just one array per horizon.
+
+\subsection{Chords in the likelihood ratio}
+
+Put $r=e^h$, $F_j(y)=A_j(\log y)$ for $y>0$. Each policy gives an expectation of $(1-y e^{-S_j})_+$, so $F_j$ is convex and decreasing. With $u=ye^{-t}$ the recursion becomes
+\[
+ F_{j+1}(y)=\max_{y/r\le u\le y}\ell_u(y),\qquad
+ \ell_u(y)=F_j(u)+\frac{F_j(ru)-F_j(u)}{(r-1)u}(y-u).
+\]
+Fix an integer $M\ge1$, set $\eta=h/M$, $g=e^\eta$ and $u_i=g^i$. Restricting each action to $0,\eta,\ldots,h$ gives a lower profile $F_j^{M}$.
+
+\begin{prop}\label{mesh}
+At every grid point,
+\[
+ 0\le F_n(u_i)-F_n^M(u_i)\le
+ \frac{nr\eta(1-e^{-\eta})}{4(r-1)} .
+\]
+A local enclosure propagates both bounds through $n$ stages using $O(n^2 M\log(2nM))$ arithmetic operations and $O(nM)$ storage.
+\end{prop}
+
+\begin{proof}
+Suppose $U_i\ge F_j(u_i)$. Linear interpolation of the $U_i$ in $y$ majorises $F_j$. Write $s_i=(U_{i+1}-U_i)/(u_{i+1}-u_i)$. For $u\in[u_i,u_{i+1}]$, replacing the chord endpoints by their interpolated upper bounds gives, for fixed $y$ in the chord,
+\[
+ c_0(y)+\frac{r(s_i-s_{i+M})}{r-1}u+\frac{c_1(y)}{u}.
+\]
+Interpolation in $1/u$ reproduces the first and last terms. The interpolant of $u$ exceeds $u$ by $(u-u_i)(u_{i+1}-u)/u\le u_i(\sqrt g-1)^2$. Since $(\sqrt g-1)^2/(g-1)=\tanh(\eta/4)\le\eta/4$, the larger of the two endpoint chords plus
+\begin{equation}\label{lift}
+ J_i=\frac{r\eta}{4(r-1)}
+ \left[U_i-U_{i+1}-\frac{U_{i+M}-U_{i+M+1}}r\right]_+
+\end{equation}
+bounds the entire cell. At $y=u_k$ the feasible interval consists of exactly $M$ cells.
+
+First take $U_i=F_j(u_i)$. The payoff gives $0\le U_i-U_{i+1}\le1-e^{-\eta}$ by maximising $(1-w)_+-(1-gw)_+$ over $w\ge0$. Thus \eqref{lift} bounds the loss from one grid restriction. The restricted recursion cannot increase the sup norm of a perturbation, which proves the first assertion by induction.
+
+For the local enclosure construct the line through $(u_i,U_i)$ and $(ru_i,U_{i+M})$ and raise it by $\max(J_{i-1},J_i)$, omitting unused cells. The upper envelope of these lines on the whole axis gives a valid upper bound since extra lines can only raise the maximum. For a lower bound, clamp the winning index to $[k-M,k]$ and evaluate this feasible action using the previous lower values. These bounds need no convexity assumption on the numerical arrays.
+
+Sort lines by slope, keeping the largest intercept at equal slopes. Append each new line to the envelope, deleting the last line while its intersection with the new one precedes or equals its own starting point. Such a line can no longer win on any interval. Each line enters and leaves at most once, and increasing queries traverse the resulting intersections in order. For the exact restricted profile the same algorithm works without lifts. Indeed $F_j^M$ is convex by the fixed finite action recursion. Infeasible extensions of its chords lie below $F_j^M(y)$, available by taking $t=0$. Only $O((j+1)M)$ nodes are needed per stage since the profile outside $[-jh,jh]$ in log coordinates is $f$. Summing the sorting and scanning costs proves the claim.
+\end{proof}
+
+The global bound in Proposition~\ref{mesh} is far too coarse to certify the tables below: at $n=939$ and $M=256$ it is about $3.8\times10^{-4}$, hundreds of times $\delta=10^{-6}$. The tables instead use the local enclosure, whose achieved widths at the reported thresholds are below $10^{-8}$ (for example $4.5\times10^{-10}$ at $n=938$, $x=8$).
+
+For numerical inversion, the chord between consecutive upper values bounds the profile above between those nodes. Conversely the line from an earlier upper value to a later lower value bounds the profile below to the right of both nodes. This follows by convexity, since the coefficient of the earlier value is then negative. Solving these linear inequalities and taking logarithms brackets the budget without assuming a derivative bound.
+
+\subsection{Two comparisons}
+
+For $x\ge0$, Dong, Durfee and Rogers \cite[Theorem 3]{full} reduce the predetermined maximum to
+$t_j=(x+(j+1)h)/(n+1)<h$, $0\le j<n$, and the value zero. For each candidate we sum
+\[
+ \sum_{i=0}^{j}\binom ni p_{t_j}^i(1-p_{t_j})^{n-i}
+       \big(1-e^{t_j-(j+1-i)h}\big).
+\]
+These terms are nonnegative because $nt_j-x=(j+1)h-t_j$.
+
+Write $C_{m,k}$ for the profile obtained by convolving $m$ copies of the sharp $k$-call envelope, $n=mk$. For the one-call comparison we can avoid any discretisation of the convolution. Maximising the one-step chord gives the known profile \cite{ganev}
+$A_1(x)=(e^{h/2}-e^{x/2})^2/(e^h-1)$ for $|x|\le h$, with $A_1=f$ outside. Since $A_1-A_1'$ is the survival function of the representing loss $L$, the variable $h-L$ has density $e^{-u/2}/D$ on $[0,2h]$, where $D=2(1-e^{-h})$. Put $w=nh-x$. Then
+\begin{equation}\label{oneconv}
+ C_{n,1}(x)=\frac{e^{-w/2}}{D^n}
+ \sum_{j=0}^{n}(-1)^j\binom nj
+ \sum_{l\ge0}\frac{(w-2jh)_+^{n+2l+1}}{4^l(n+2l+1)!}.
+\end{equation}
+Indeed the joint density times the payoff gives the prefactor times
+$2\sinh((w-\sum_i u_i)_+/2)$ on the cube. Inclusion--exclusion removes the upper faces by translating $j$ coordinates by $2h$. Integrating each nonnegative term of the hyperbolic sine series over the positive orthant raises the power by $n$ and changes its factorial accordingly.
+
+\subsection{Bounding the largest gap over all thresholds}
+Write $\mathcal D_n=\sup_{x\ge0}(A_n(x)-B_n(x))$ and
+$D_M=\max_{0\le i\le nM}(F_n^M(u_i)-B_n(i\eta))$.
+Proposition~\ref{mesh} yields the explicit finite bound
+\[
+ D_M\le\mathcal D_n\le D_M+
+ \frac{nr\eta(1-e^{-\eta})}{4(r-1)}+1-e^{-\eta}.
+\]
+Indeed between adjacent nodes, $A_n$ cannot increase and $B_n$ can drop by at most $1-e^{-\eta}$. Both profiles vanish from $nh$ onwards. The bound converges with arbitrary prescribed accuracy using $O(n^3 M+n^2 M\log(2nM))$ arithmetic operations by evaluating the fixed formula at the nodes. This is a computable bound for every input. A small closed-form bound with explicit constants independent of the grid remains desirable.
+
+A much sharper calculation proves an upper bound $d_0$ on each whole interval $[y_l,y_r]$ in the likelihood coordinate. Choose any common action $t$ and event $I_1+\cdots+I_n\le j$ under \eqref{binary}. The two event probabilities $P_j,Q_j$ give $B_n(\log y)\ge P_j-yQ_j$. Subtract this affine lower bound from the chord through the two upper values for $A_n$. If both endpoint differences are at most $d_0$, the entire interval passes. Otherwise split the interval and try a different event on each child. Monotonicity handles the last tail. The witnesses for the lower bound use all candidates for $B_n$ at a single node. The table gives enclosures, with $h=0.1$ as throughout the numerical comparison.
+\begin{center}
+\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$n$ & Witness $x$ & Lower bound on $\mathcal D_n$ & Upper bound on $\mathcal D_n$\\
+\midrule
+10 & 0 & 0.00070002683 & 0.00070004\\
+100 & 0.15040283203125 & 0.00039828084 & 0.00039830\\
+1000 & 1.20035400390625 & 0.00020423137 & 0.00020425\\
+\bottomrule
+\end{tabular}
+\end{center}
+The witnesses need not be exact maximisers. These uniform absolute bounds alone would be too large to calibrate a target of $10^{-6}$, which motivates direct inversion in the next calculation.
+
+\subsection{What the bounds certify}
+
+At $h=0.1$ and $\delta=10^{-6}$ the following intervals enclose the required $\eps$. We round both ends outwards.
+\begin{center}
+\small
+\begin{tabular}{@{}rccc@{}}
+\toprule
+$n$ & Predetermined $B_n$ & Adaptive $A_n$ & Convolution $C_{n,1}$\\
+\midrule
+10   & $[0.6286368,0.6286369]$ & $[0.6341743,0.6341744]$ & $[0.6861286,0.6861287]$\\
+100  & $[2.2460262,2.2460263]$ & $[2.2508739,2.2508740]$ & $[2.6117732,2.6117733]$\\
+1000 & $[8.3006451,8.3006452]$ & $[8.3038145,8.3038148]$ & $[9.8379534,9.8379535]$\\
+\bottomrule
+\end{tabular}
+\end{center}
+At 1,000 calls the cost of feedback is between $0.00316943$ and $0.00316959$. Using the one-call envelope adds between $1.5341386$ and $1.5341390$ beyond the adaptive budget. The feedback gap decreases across these three horizons. This does not contradict Corollary~\ref{inverse}: here $B=b\sqrt n\le1.6$, far from the regime $B\to\infty$, and $a\log 1000\approx 9.6\times10^{-4}$ is smaller than the bounded remainder, which is of order $b^2=2.5\times10^{-3}$. Section~\ref{sec:growth} shows the growth at a larger range.
+
+At $\eps=8$ the table gives an upper bound at the last passing count $N$ and a lower bound at the next count, in units of $10^{-6}$.
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & $N$ & Upper at $N$ & Lower at $N+1$\\
+\midrule
+Predetermined & 939 & 0.994221 & 1.010041\\
+Adaptive & 938 & 0.988946 & 1.004237\\
+One-call convolution & 706 & 0.992057 & 1.013205\\
+\bottomrule
+\end{tabular}
+\end{center}
+The first two profiles are nondecreasing in the number of calls since an extra call can have zero loss. For convolution the same monotonicity follows by ignoring the additional observation. Thus each pair of inequalities settles the integer boundary for that method.
+
+\paragraph{Arithmetic.} The adaptive runs use $M=8192$ for inversion and global gaps and $M=256$ for the integer decisions. Appendix~\ref{app:arith} lists the arithmetic assumptions, tail cut-offs and error budget on which every certified number rests.
+
+\paragraph{Independent reproduction.} The certified programs were rerun for this release on a different platform (arm64, Apple clang), reproducing the inverse table byte for byte and all six integer decisions. Separately, a short program written without reference to the certified code (\texttt{code/independent\_check.py}) solved the recursion with actions restricted to a mesh $h/M$, which gives lower profiles converging at rate $M^{-2}$; it evaluated $B_n$ by direct maximisation of the binomial expectation and $C_{n,1}$ by a discretised fast Fourier convolution. At $n=10$, $100$ and $1000$ its extrapolated adaptive budgets agree with the table to within $2\times10^{-8}$, its predetermined budgets agree to all printed digits, and its convolution estimates agree to within $10^{-7}$. Its estimates also fall on the same side of $10^{-6}$ as the certified values at 938 and 939 (adaptive), 939 and 940 (predetermined) and 706 and 707 (convolution). These floating-point checks are not certificates; they guard against implementation errors.
+
+\subsection{Seeing the logarithm at a larger range}\label{sec:growth}
+At $h=0.1$ the logarithmic term is hidden by the bounded remainder for every horizon that can be computed. A larger range moves the computation into the regime of Corollary~\ref{inverse} sooner, because $B=b\sqrt n$ grows faster. At $h=1$ we have $a=0.013812$, $\mu=0.12330$ and $b=0.49323$. Table~\ref{tab:h1} gives certified budgets from the same programs with mesh $M=4096$, and Figure~\ref{fig:main}(a) in Section~\ref{sec:intro} plots the gaps.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}rrcc@{}}
+\toprule
+$n$ & $B=b\sqrt n$ & extra $\eps$ at $\delta=10^{-2}$ & extra $\eps$ at $\delta=10^{-6}$\\
+\midrule
+25 & 2.47 & $[0.0568141,0.0568162]$ & $[0.0710098,0.0710119]$\\
+50 & 3.49 & $[0.0651854,0.0651885]$ & $[0.0874152,0.0874183]$\\
+100 & 4.93 & $[0.0705179,0.0705220]$ & $[0.0921580,0.0921621]$\\
+200 & 6.98 & $[0.0764662,0.0764723]$ & $[0.0952131,0.0952202]$\\
+400 & 9.86 & $[0.0829702,0.0829793]$ & $[0.0991062,0.0991173]$\\
+800 & 13.95 & $[0.0896272,0.0896423]$ & $[0.1025141,0.1025322]$\\
+\bottomrule
+\end{tabular}
+\caption{Certified enclosures of $\eps_{A_n}(\delta)-\eps_{B_n}(\delta)$ at $h=1$. The leading term $a\log n$ equals $0.0444$ at $n=25$ and $0.0923$ at $n=800$.}\label{tab:h1}
+\end{table}
+
+The extra $\eps$ increases steadily with $n$, unlike the $h=0.1$ case. At $\delta=10^{-2}$ it rises by $0.0060$, $0.0065$ and $0.0067$ over the last three doublings, compared with $a\log2=0.0096$. At $\delta=10^{-6}$, where the threshold sits further in the tail, the increments are smaller still. Corollary~\ref{inverse} predicts that the increments approach $a\log 2$ only as $B\to\infty$, with relative corrections of order $(1+z_\delta^2)/B$ hidden in its remainder, so these data are consistent with the theorem but do not measure its coefficient. The certified programs cannot go much further at this range: at $n=1600$ the retained exponential range exceeds what the binary64 enclosure resolves, and the output bounds become valid but vacuous. In the small-range limit the coefficient is checked independently by the integer computation of $q_k$ in Section~\ref{sec:block}, where $k(q_k-1)-(\log k)/9$ stays near $0.33$ for $4\le k\le1024$.
+
+
+
+\subsection{Comparison with standard accountants}\label{sec:acc}
+A practitioner rarely computes the exact optimum. Table~\ref{tab:acc} places the certified limits beside the call limits of accountants in common use, all valid under adaptive choice. These additional values were computed with 50-digit arithmetic and a numerical optimisation over the Rényi order (\texttt{code/accountants.py}); each is checked at $N$ and $N+1$ with visible margins, but they are not certified.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Accountant at $h=0.1$, $(\eps,\delta)=(8,10^{-6})$ & Calls & Status\\
+\midrule
+Pure differential privacy at level $h$, optimal composition \cite{kov} & 238 & uncertified\\
+Convolution of the sharp one-call profile & 706 & certified\\
+Zero-concentrated, $\rho=h^2/8$ per call \cite{cesar}, standard conversion \cite{bs} & 727 & uncertified\\
+Zero-concentrated, $\rho=h^2/8$, improved conversion \cite{cks} & 841 & uncertified\\
+Exact Rényi curve of the class \cite{mironov}, improved conversion & 843 & uncertified\\
+Exact adaptive optimum (this paper) & 938 & certified\\
+Exact predetermined optimum \cite{full} & 939 & certified\\
+\bottomrule
+\end{tabular}
+\caption{Largest number of calls of range $0.1$ within $(\eps,\delta)=(8,10^{-6})$.}\label{tab:acc}
+\end{table}
+
+Three messages follow. Feedback costs one call. The best standard accountant here leaves about 95 calls unused, roughly a tenth of the budget. Convolving the sharp one-call profile does worse than concentrated-privacy accounting, for the reason given in Section~\ref{sec:block}: its representing loss has mean about $h^2/6$ instead of $h^2/8$. In $\eps$ this excess grows like $n\Delta_1\approx nh^2/24$, so the shortfall of one-call convolution grows linearly with the number of calls.
+
+\subsection{A calculator for practitioners}\label{sec:calc}
+The script \texttt{code/calculator.py} takes a rational range $h=p/q$ and a budget $(\eps,\delta)$ and returns the certified predetermined and adaptive call limits, by bisection over $n$ with the certified programs. It also prints the rule of thumb of Corollary~\ref{calls} and, optionally, the uncertified standard accountants. At $h=0.1$ and $(8,10^{-6})$ it returns 939 and 938 in about two minutes on a laptop core, most of it in the decimal predetermined evaluations. Other runs at $\delta=10^{-6}$ gave the following certified pairs (predetermined, adaptive): $(38,38)$ at $h=0.5$, $\eps=8$; $(10,10)$ at $h=1$, $\eps=8$; and $(1,1)$ at $h=1$, $\eps=1$. In all four settings $N_B-(a/\mu)\log N_B$, rounded to the nearest integer, equals the certified adaptive limit. That agreement is empirical; Corollary~\ref{calls} controls the difference only up to a bounded number of calls.
+
+\section{Scope and interpretation}\label{sec:scope}
+The comparison concerns homogeneous selection under a range constraint: every call has the same public range $h$, the horizon $n$ is fixed in advance, and each call uses fresh randomness. A practitioner who knows the complete conditional laws, sharper neighbouring-pair information or restrictions on the output histories may be able to certify more. Mixed classes and order effects have been studied by Cesar and Rogers \cite{cesar}. Ranges, horizons or budgets chosen adaptively need privacy filters and odometers \cite{odometer,whitehouse,tran}, and none of our results covers them. Many pipelines, for example synthetic-data generators and analytics systems \cite{linkedin}, mix bounded-range selections with Gaussian measurements; extending the recursion to include fixed Gaussian steps is a natural next step that we have not carried out.
+
+The uniform profile expansion is in absolute error. It does not by itself give a relative guarantee in a tail where $\delta$ also tends to zero. The constants in all $O(\cdot)$ terms are existential, so the asymptotic results describe trends, not certificates. The finite algorithm approximates the adaptive optimum with a certificate but leaves open the complexity of computing the exact real optimum; for heterogeneous ranges even the predetermined problem is hard \cite{mv}. The finite numbers rest on the arithmetic assumptions of Appendix~\ref{app:arith}. The count $\eps=8$ illustrates an accounting decision and carries no recommendation about an acceptable privacy level.
+
+\emph{Prior work search.} We searched for earlier treatments of the conjecture and of the expansion in the differential privacy literature, works citing Dong, Durfee and Rogers, and adjacent areas: controlled random walks, sublinear expectations \cite{fang}, adaptive channel discrimination \cite{hayashi}, and optimal martingale calls. The search was bounded and mostly English-language, and an equivalent result in different vocabulary, for example in robust option pricing or sequential testing, cannot be excluded.
+
+\section{Summary in plain English}\label{sec:summary}
+When a privacy-protected system answers a sequence of selection queries, the guarantee for the whole session depends on whether the questions were fixed in advance or chosen after seeing earlier answers. For the exponential mechanism and its relatives, choosing on the fly can make the worst case slightly worse. We show precisely how much. Measured by the small probability $\delta$, the difference fades away as the session grows. Measured by the privacy level $\eps$ at a fixed $\delta$, it keeps growing, but only like the logarithm of the number of queries; in practical terms it costs roughly one query in every few hundred at the sizes we checked, and about $(\log n)/9$ queries in the long run. A much bigger loss comes from how the accounting is done. Software that stores a worst case for each query separately and then combines them can lose a quarter of the available queries, more than standard methods based on Rényi divergence. We give certified numbers for a worked example, a calculator for other settings, and a precise rule for how large groups of queries must be before grouped accounting stops losing accuracy. The work is AI-assisted, has been checked internally, and has not been peer reviewed.
+
+\appendix
+\section{Arithmetic assumptions and error budget}\label{app:arith}
+This appendix collects the assumptions behind every certified number; \texttt{code/README.md} gives further detail.
+
+\emph{Trust base.} The adaptive program assumes IEEE-754 binary64 arithmetic with round-to-nearest, gradual underflow and correctly rounded basic operations, no fused multiply--add contraction, no reassociation or excess precision, and enabled assertions. Contraction is disabled by a source pragma and by the compiler flag \texttt{-ffp-contract=off}; this cannot be detected at run time. GMP rational arithmetic decides every uncertain geometric predicate. The decimal programs rely on Python's \texttt{decimal} module, whose exponential and logarithm are correctly rounded to nearest; every such value is widened by one unit in the last place in the required direction.
+
+\emph{Adaptive enclosure.} Each nonnegative operation that needs an interval is widened to the adjacent binary64 number. Exponentials at grid points use a degree-24 Taylor polynomial after halving to an argument at most $1/2$, with remainder below $3/25!<10^{-24}$, and outward squaring. A hull predicate compares two products of differences of stored doubles; the floating-point decision is accepted only when the computed difference exceeds $2^{-47}$ times the sum of the product magnitudes plus $10^{-290}$, which dominates the worst-case rounding of the two products and the final subtraction, including subnormal results. Line coefficients stay below $10^7$ and arguments below $e^{500}$, so no product overflows. The upper envelope uses chords extended beyond their feasible intervals with the cell lift \eqref{lift}; the lower bound evaluates a feasible chord with previous lower values.
+
+\emph{Tails.} Every conditional increment has mean at most $h^2/8$ by Hoeffding's lemma applied to $-L$ and $\E e^{-L}=1$, and its centred moment generating function is at most $e^{s^2h^2/8}$. Iteration gives $A_j(x)\le e^{-50}$ for $x\ge jh^2/8+5h\sqrt j$. Beyond the retained grid the lower bound is zero and the upper bound is $10^{-20}$, or zero beyond the support $jh$. Negative coordinates follow by reversal, with exact subtraction of one from binary64 numbers in $[1,3]$.
+
+\emph{Inversion and decisions.} Between consecutive grid nodes the chord of upper values bounds the convex profile above; a line from an earlier upper value through a later lower value bounds it below to the right. Axis conversions use directed decimal arithmetic and exact rational interpolation. The predetermined bounds use the candidate reduction of \cite[Theorem 3]{full} with directed 55-digit arithmetic and Horner evaluation of nonnegative polynomials. The convolution bounds evaluate \eqref{oneconv} with 240 digits; at $n=1000$ about 129 digits cancel, and the program asserts positivity after cancellation. The inner tail is at most twice the first omitted term because successive terms have ratio at most $h^2/4$. All three profiles are nondecreasing in $n$, so an upper bound below $\delta$ at $N$ and a lower bound above $\delta$ at $N+1$ settle each integer limit.
+
+\begingroup
+\small
+\begin{thebibliography}{99}
+\bibitem{bs} Bun, M., \& Steinke, T. (2016). Concentrated differential privacy: Simplifications, extensions, and lower bounds. In \emph{Theory of Cryptography (TCC 2016-B)}, Lecture Notes in Computer Science 9985, 635--658. \url{https://doi.org/10.1007/978-3-662-53641-4_24}
+\bibitem{cks} Canonne, C. L., Kamath, G., \& Steinke, T. (2020). \emph{The discrete Gaussian for differential privacy}. arXiv. \url{https://doi.org/10.48550/arXiv.2004.00010}. Also in \emph{Advances in Neural Information Processing Systems 33}.
+\bibitem{cesar} Cesar, M., \& Rogers, R. (2020). \emph{Bounding, concentrating, and truncating: Unifying privacy loss composition for data analytics}. arXiv. \url{https://doi.org/10.48550/arXiv.2004.07223}. Also in \emph{Proceedings of Machine Learning Research 132} (2021), 421--457.
+\bibitem{ddr} Dong, J., Durfee, D., \& Rogers, R. (2020). Optimal differential privacy composition for exponential mechanisms. \emph{Proceedings of Machine Learning Research, 119}, 2597--2606. \url{https://proceedings.mlr.press/v119/dong20a.html}
+\bibitem{full} Dong, J., Durfee, D., \& Rogers, R. (2019). \emph{Optimal differential privacy composition for exponential mechanisms and the cost of adaptivity} (full version, v2 of 24 June 2020). arXiv. \url{https://doi.org/10.48550/arXiv.1909.13830}
+\bibitem{drs} Dong, J., Roth, A., \& Su, W. J. (2022). Gaussian differential privacy. \emph{Journal of the Royal Statistical Society Series B, 84}(1), 3--37. \url{https://doi.org/10.1111/rssb.12454}
+\bibitem{dr} Durfee, D., \& Rogers, R. (2019). \emph{Practical differentially private top-$k$ selection with pay-what-you-get composition}. arXiv. \url{https://doi.org/10.48550/arXiv.1905.04273}. Also in \emph{Advances in Neural Information Processing Systems 32}.
+\bibitem{epshuffle} Anonymous (2026). \emph{Asymptotic worst cases and finite certificates for shuffled Gaussian mechanisms with adaptive queries}. Evidence Press. \url{https://doi.org/10.5281/zenodo.25102316}
+\bibitem{fang} Fang, X., Peng, S., Shao, Q.-M., \& Song, Y. (2019). Limit theorems with rate of convergence under sublinear expectations. \emph{Bernoulli, 25}(4A), 2564--2596. \url{https://doi.org/10.3150/18-BEJ1063}
+\bibitem{ganev} Ganev, G., Doroshenko, V., Ganesh, A., Gomez, J. F., McKenna, R., \& Kulynych, B. (2026). \emph{Tight end-to-end accounting for differentially private synthetic data}. arXiv. \url{https://doi.org/10.48550/arXiv.2610.17249}
+\bibitem{hm} Harrison, C., \& Manurangsi, P. (2026). Exact zCDP characterizations for fundamental differentially private mechanisms. In \emph{7th Symposium on Foundations of Responsible Computing (FORC 2026)}, LIPIcs 368, 3:1--3:18. \url{https://doi.org/10.4230/LIPIcs.FORC.2026.3}
+\bibitem{hayashi} Hayashi, M. (2009). Discrimination of two channels by adaptive methods and its application to quantum system. \emph{IEEE Transactions on Information Theory, 55}(8), 3807--3820. \url{https://doi.org/10.1109/TIT.2009.2023726}
+\bibitem{kov} Kairouz, P., Oh, S., \& Viswanath, P. (2017). The composition theorem for differential privacy. \emph{IEEE Transactions on Information Theory, 63}(6), 4037--4049. \url{https://doi.org/10.1109/TIT.2017.2685505}
+\bibitem{lebeda} Lebeda, C. J., Regehr, M., Kamath, G., \& Steinke, T. (2025). Avoiding pitfalls for privacy accounting of subsampled mechanisms under composition. In \emph{2025 IEEE Conference on Secure and Trustworthy Machine Learning (SaTML)}. \url{https://doi.org/10.1109/SaTML64287.2025.00060}
+\bibitem{mt} McSherry, F., \& Talwar, K. (2007). Mechanism design via differential privacy. In \emph{48th Annual IEEE Symposium on Foundations of Computer Science (FOCS)}, 94--103. \url{https://doi.org/10.1109/FOCS.2007.66}
+\bibitem{mm} Meiser, S., \& Mohammadi, E. (2018). Tight on budget? Tight bounds for $r$-fold approximate differential privacy. In \emph{Proceedings of the 2018 ACM SIGSAC Conference on Computer and Communications Security}, 247--264. \url{https://doi.org/10.1145/3243734.3243765}
+\bibitem{mironov} Mironov, I. (2017). Rényi differential privacy. In \emph{2017 IEEE 30th Computer Security Foundations Symposium (CSF)}, 263--275. \url{https://doi.org/10.1109/CSF.2017.11}
+\bibitem{mv} Murtagh, J., \& Vadhan, S. (2015). The complexity of computing the optimal composition of differential privacy. In \emph{Theory of Cryptography (TCC 2016-A)}, Lecture Notes in Computer Science 9562, 157--175. \url{https://doi.org/10.1007/978-3-662-49096-9_7}
+\bibitem{odometer} Rogers, R., Roth, A., Ullman, J., \& Vadhan, S. (2016). Privacy odometers and filters: Pay-as-you-go composition. In \emph{Advances in Neural Information Processing Systems 29}. \url{https://proceedings.neurips.cc/paper/2016/hash/58c54802a9fb9526cd0923353a34a7ae-Abstract.html}
+\bibitem{linkedin} Rogers, R., Subramaniam, S., Peng, S., Durfee, D., Lee, S., Kancha, S. K., Sahay, S., \& Ahammad, P. (2021). LinkedIn's Audience Engagements API: A privacy preserving data analytics system at scale. \emph{Journal of Privacy and Confidentiality, 11}(3). \url{https://doi.org/10.29012/jpc.782}
+\bibitem{sommer} Sommer, D. M., Meiser, S., \& Mohammadi, E. (2019). Privacy loss classes: The central limit theorem in differential privacy. \emph{Proceedings on Privacy Enhancing Technologies, 2019}(2), 245--269. \url{https://doi.org/10.2478/popets-2019-0029}
+\bibitem{tran} Tran, L., Koskela, A., R\"ais\"a, O., \& Honkela, A. (2026). \emph{$f$-Differential privacy filters: Validity and approximate solutions}. arXiv. \url{https://doi.org/10.48550/arXiv.2602.06756}
+\bibitem{whitehouse} Whitehouse, J., Ramdas, A., Rogers, R., \& Wu, Z. S. (2023). Fully-adaptive composition in differential privacy. \emph{Proceedings of Machine Learning Research, 202}, 36990--37007. \url{https://proceedings.mlr.press/v202/whitehouse23a.html}
+\bibitem{zhu} Zhu, Y., Dong, J., \& Wang, Y.-X. (2021). \emph{Optimal accounting of differential privacy via characteristic function}. arXiv. \url{https://doi.org/10.48550/arXiv.2106.08567}. Also in \emph{Proceedings of Machine Learning Research 151} (2022), 4782--4817.
+\end{thebibliography}
+\endgroup
+\end{document}

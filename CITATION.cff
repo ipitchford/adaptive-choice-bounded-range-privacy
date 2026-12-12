@@ -1,0 +1,51 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it using these metadata."
+type: software
+title: "The cost of adaptive choice in bounded-range differential privacy"
+abstract: "Unrefereed research candidate. A privacy accountant adds up the privacy loss of a whole session of differentially private answers so that the analyst can stop before a total budget (ε, δ) is spent. Many analyses repeatedly select something, usually with the exponential mechanism, whose privacy loss lies in an interval of common width h (bounded range). The analyst can fix all n selections in advance or choose each one after seeing earlier answers. Dong, Durfee and Rogers showed that feedback can weaken the best possible guarantee for bounded-range mechanisms and conjectured that the difference disappears as n grows. This paper settles that question in two metrics and measures a larger loss that comes from how accounting is done. (1) Theorem 2.1 (proof): a uniform expansion of the optimal adaptive and predetermined privacy profiles. The largest difference in δ at fixed ε is bγ log n/√(2πn) + O(b/√n), so the conjecture holds in the metric of Dong, Durfee and Rogers. (2) Corollary 2.2 (proof): at fixed δ the extra ε needed under feedback grows like a(h) log n, with a(h) = h²/72 + O(h⁴); it vanishes when h shrinks like n^(−1/2). Corollary 2.3 (proof): in calls, feedback costs (a/μ) log N + O(1), with a/μ = 1/9 + O(h²). (3) Section 4 (proof): convolving sharp worst-case profiles of blocks of k calls, as privacy-loss-distribution software does, is a weaker accountant; at fixed h its profile error vanishes exactly when the block length grows faster than √n log n. The small-range variance ratio is q_k = 1 + (log k)/(9k) + O(1/k), with q_1 = 4/3 and q_2 = 29/24 checked by integer arithmetic. (4) Section 5 (certified computation): at h = 0.1 and (ε, δ) = (8, 10⁻⁶), at most 938 adaptive calls fit, against 939 predetermined calls and 706 when the sharp one-call profile is convolved. Certified budgets at h = 1 show the extra ε rising from about 0.057 to 0.090 between 25 and 800 calls at δ = 0.01. A calculator returns certified call limits for other rational ranges and budgets. Uncertified comparisons: High-precision evaluations of standard accountants, which are not certified, allow 238 calls (pure differential privacy at level h), 727 and 841 calls (zero-concentrated accounting with the standard and the improved conversion) and 843 calls (exact Rényi curve of the class). The rule of thumb N_A ≈ N_B − (a/μ) log N_B matched the certified adaptive limit in four settings; that agreement is empirical. An independent floating-point reimplementation agrees with the certified tables but is not a certificate. Scope: The constants in all O(·) terms are existential, so the asymptotic results describe trends, not certificates; decisions should use the certified numbers or the calculator. The model is homogeneous: every call has the same public range h, the horizon n is fixed in advance and each call uses fresh randomness. Not claimed: ranges that differ between calls; adaptively chosen ranges, horizons or budgets; mechanisms outside the bounded-range class; the complexity of the exact adaptive optimum; any statement about harm in a deployed system. The certified numbers rest on the stated arithmetic assumptions (IEEE binary64 behaviour, compiler flags, GMP and Python decimal). Assurance: AI-assisted; internally checked, including an independent reimplementation of the numerical comparisons; not peer reviewed; not formalised in a proof assistant. At release the frozen package was replayed once from a fresh extraction on one thread: every certified command reproduced its recorded output exactly, the paper was rebuilt with identical text, and deliberately altered copies (an adaptive limit of 939, one digit of the inverse-budget table, one entry of the integer block table) were rejected."
+authors:
+  - name: "Anonymous"
+version: "0.1.0-candidate"
+date-released: "2026-12-12"
+doi: "10.5281/zenodo.25136479"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25136479"
+    description: "This version"
+  - type: doi
+    value: "10.5281/zenodo.25136478"
+    description: "All versions (concept DOI)"
+repository-code: "https://github.com/ipitchford/adaptive-choice-bounded-range-privacy"
+url: "https://evidencepress.org/releases/adaptive-choice-bounded-range-privacy/"
+license:
+  - CC0-1.0
+  - MIT
+keywords:
+  - "differential privacy"
+  - "exponential mechanism"
+  - "bounded range"
+  - "adaptive composition"
+  - "privacy accounting"
+  - "privacy loss distribution"
+  - "Bellman recursion"
+  - "Edgeworth expansion"
+  - "certified computation"
+  - "Rényi differential privacy"
+preferred-citation:
+  type: article
+  title: "The cost of adaptive choice in bounded-range differential privacy"
+  authors:
+    - name: "Anonymous"
+  year: 2026
+  doi: "10.5281/zenodo.25136479"
+  publisher:
+    name: "Zenodo"
+  notes: "Version 0.1.0-candidate; unrefereed"
+references:
+  - type: article
+    title: "Asymptotic worst cases and finite certificates for shuffled Gaussian mechanisms with adaptive queries"
+    authors:
+      - name: "Anonymous"
+    year: 2026
+    doi: "10.5281/zenodo.25102316"
+    notes: "Related Evidence Press release; different mechanism class, no shared result"
